@@ -998,8 +998,8 @@ const STARTERS = [
   { name: 'Cable flag', label: 'cable-12.5x109', len: 74, h: 12.5, border: false, mirror: true, elements: [
     { type: 'text', x: 14, y: 8, w: 268, h: 84, text: 'ROOM NAME', auto: false, size: 32, bold: false } ] },
   { name: 'Name + phone', label: '12x40', len: 40, h: 12, border: false, elements: [
-    { type: 'text', x: 4, y: 10, w: 312, h: 50, text: 'YOUR NAME', auto: false, size: 42, bold: false },
-    { type: 'text', x: 4, y: 60, w: 312, h: 32, text: 'YOUR PHONE', auto: false, size: 27, bold: false } ] },
+    { type: 'text', x: 4, y: 6, w: 312, h: 50, text: 'YOUR NAME', auto: false, size: 42, bold: false },
+    { type: 'text', x: 4, y: 56, w: 312, h: 32, text: 'YOUR PHONE', auto: false, size: 27, bold: false } ] },
   { name: 'Appliance info', label: '12x40', len: 40, h: 12, border: false, elements: [
     { type: 'text', x: 8, y: 10, w: 93, h: 40, text: 'Brand', font: FONTS[5][0], auto: false, size: 28, align: 'left' },
     { type: 'text', x: 103, y: 12, w: 103, h: 38, text: 'X100 ABC', auto: false, size: 22, bold: false, align: 'left' },

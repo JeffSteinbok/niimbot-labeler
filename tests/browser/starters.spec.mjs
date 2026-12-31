@@ -49,6 +49,7 @@ test('Appliance info prints two columns, a solid divider and all four detail lin
 
 test('Name + phone prints two lines in three copies on the D101', async ({ page }) => {
   await chooseStarter(page, 'Name + phone');
+  await expect(page.locator('#border')).not.toBeChecked();
   await connectVirtual(page);
   await page.locator('#copies').fill('3');
   await page.locator('#density').selectOption('3');
@@ -56,8 +57,12 @@ test('Name + phone prints two lines in three copies on the D101', async ({ page 
   await expectPrint(page, 3);
   await expect(page.locator('#jobInfo')).toContainText('D101 · v2 protocol · darkness 3');
   const rows = await printedRows(page, 320, 96);
-  expect(ink(rows, 4, 10, 312, 50), 'upper line').toBeGreaterThan(0);
-  expect(ink(rows, 4, 60, 312, 32), 'lower line').toBeGreaterThan(0);
+  expect(ink(rows, 4, 6, 312, 50), 'upper line').toBeGreaterThan(0);
+  expect(ink(rows, 4, 56, 312, 32), 'lower line').toBeGreaterThan(0);
+  // Measure the printed capitals, not the text boxes. System sans falls back to other fonts off macOS.
+  const top = rows.findIndex(row => row.includes('1'));
+  const bottom = rows.length - 1 - rows.findLastIndex(row => row.includes('1'));
+  expect(Math.abs(top - bottom), 'vertical ink margins').toBeLessThanOrEqual(process.platform === 'darwin' ? 1 : 3);
 });
 
 test('D11 / D110 selects the classic protocol and prints two copies', async ({ page }) => {
