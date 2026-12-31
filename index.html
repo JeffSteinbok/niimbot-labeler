@@ -40,6 +40,9 @@
   .gh { display: flex; padding: 4px; border-radius: 6px; color: var(--ink); }
   .gh:hover { background: #f0f0ec; }
   footer .credit { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 500; color: var(--ink); }
+  footer .credit a { color: inherit; text-underline-offset: 2px; }
+  footer .credit a:hover { text-decoration-thickness: 2px; }
+  footer .credit a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   footer { padding: 8px 20px; text-align: center; font-size: 11px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--line); }
   label.check[hidden] { display: none; }
   #labelNote { white-space: pre-line; }
@@ -276,7 +279,7 @@
 </main>
 </div>
 <footer>
-  <span class="credit">Made with <span role="img" aria-label="love">❤️</span> by Jeff Steinbok</span>
+  <span class="credit">Made with <span role="img" aria-label="love">❤️</span> by <a href="https://jeffsteinbok.github.io/" target="_blank" rel="noopener">Jeff Steinbok</a></span>
   Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.
 </footer>
 <input type="file" id="fileIn" accept="image/*" hidden>

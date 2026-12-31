@@ -29,7 +29,10 @@
   header h1 { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
   /* Frame the wordmark inside the supplied image's uneven white margins. */
   header h1 img { width: 94px; height: 39px; object-fit: cover; object-position: 10% center; margin: -10px 0 -6px; }
-  a { color: #2f5bea; }
+  header a { font-size: 13px; }
+  header a, footer .credit a { color: inherit; text-underline-offset: 2px; }
+  header a:hover, footer .credit a:hover { text-decoration-thickness: 2px; }
+  header a:focus-visible, footer .credit a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   main {
     --red: #af2824;
     --rule: #e5e5e2;
@@ -337,6 +340,7 @@
         <summary>Text is cut off</summary>
         <p>Enable <b>Auto-fit size</b> or enlarge the text box. Keep it inside the printable area and use <b>Preview print</b> to check for clipping.</p>
       </details>
+      <p>Still having trouble? <a href="https://github.com/JeffSteinbok/niimbot-labeler/issues/new/choose" target="_blank" rel="noopener">Report an issue</a> on GitHub.</p>
     </section>
 
     <section>
@@ -377,7 +381,7 @@
 </script>
 </main>
 <footer>
-  <span class="credit">Made with <span role="img" aria-label="love">❤️</span> by Jeff Steinbok</span>
+  <span class="credit">Made with <span role="img" aria-label="love">❤️</span> by <a href="https://jeffsteinbok.github.io/" target="_blank" rel="noopener">Jeff Steinbok</a></span>
   Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.
 </footer>
 </body>
