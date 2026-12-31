@@ -77,7 +77,7 @@ for (const orientation of ['cw', 'ccw']) {
     await expect(page.getByLabel('Same on both faces')).toBeChecked();
     await page.getByText('Troubleshooting', { exact: true }).click();
     await page.locator('#orient').selectOption(orientation);
-    await page.getByRole('button', { name: 'Preview print' }).click();
+    await page.getByRole('button', { name: 'Print Preview' }).click();
     await expectPrint(page);
     const rows = await printedRows(page, 592, 100);
     expect(ink(rows, 0, 0, 296, 100)).toBeGreaterThan(0);

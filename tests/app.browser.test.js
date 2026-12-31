@@ -579,19 +579,44 @@ test('virtual printing uses selected stock, reports failures and re-enables cont
 
 test('the device path handles cancellation, connection errors and a complete print on a fake GATT server', async () => {
   const device = virtualDevice('Test device');
-  const connectDevice = window.Printer.connect.bind(window.Printer);
-  const connect = vi.spyOn(window.Printer, 'connect');
-  connect.mockRejectedValueOnce(new DOMException('Cancelled', 'NotFoundError'));
+  const requestDevice = vi.fn().mockRejectedValueOnce(new DOMException('Cancelled', 'NotFoundError'))
+    .mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValue(device);
+  vi.spyOn(window, 'navigator', 'get').mockReturnValue({ bluetooth: { requestDevice } });
+  const connect = $('#connectBtn'), print = $('#printBtn');
   await window.send(false);
+  expect(requestDevice).not.toHaveBeenCalled();
+  await connect.onclick();
   expect($('#status').textContent).toBe('Not connected');
-  connect.mockRejectedValueOnce(new Error('Unavailable'));
-  await window.send(false);
+  expect(print.disabled).toBe(true);
+  await connect.onclick();
   expect($('#status').textContent).toBe('Unavailable');
-  connect.mockImplementationOnce(() => connectDevice(device.bluetooth));
-  await window.send(false);
+  expect(print.disabled).toBe(true);
+  const pending = connect.onclick();
+  expect($('#status').textContent).toBe('Connecting…');
+  expect(print.disabled).toBe(true);
+  await print.onclick();
+  await connect.onclick();
+  await window.connectVirtual();
+  await pending;
+  expect(requestDevice).toHaveBeenCalledTimes(3);
+  expect(device.job.packets).toBe(0);
+  expect(print.disabled).toBe(false);
+  const job = print.onclick();
+  expect($('#progress').textContent).toBe('Preparing…');
+  expect(print.disabled).toBe(true);
+  await job;
   expect(device.job.printed).toBe(1);
   expect($('#progress').textContent).toContain('Printed 1 label');
-  window.Printer.disconnect();
+  expect(print.disabled).toBe(false);
+  device.gatt.disconnect();
+  expect(print.disabled).toBe(true);
+  await print.onclick();
+  expect(requestDevice).toHaveBeenCalledTimes(3);
+  await connect.onclick();
+  expect(print.disabled).toBe(false);
+  click('#connectBtn');
+  expect(print.disabled).toBe(true);
+  expect($('#previewBtn').disabled).toBe(false);
 });
 
 test('a roll lookup changes nothing before confirmation and never applies mismatched data', async () => {

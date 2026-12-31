@@ -119,7 +119,7 @@ test('a mobile QR edit during printing preserves the sent payload and focuses th
   const progress = page.locator('#progress');
   await expect(progress).toHaveRole('status');
   await printVirtual(page);
-  await expect(progress).toContainText('Sending');
+  await expect(progress).toContainText('Preparing…');
   await text.fill('Next label');
   await expect(page.locator('#previewBtn')).toBeDisabled();
   await expect(page.locator('#printBtn')).toBeDisabled();

@@ -47,7 +47,7 @@ export async function printVirtual(page) {
 }
 
 export async function expectPrint(page, copies = 1) {
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Print Preview', exact: true })).toBeVisible();
   await expect(page.locator('#progress')).toContainText('No label was printed');
   await expect(page.locator('#jobWarnings')).toHaveText('No problems found.');
   await expect(page.locator('#jobInfo')).toContainText(copies === 1 ? '1 copy' : copies + ' copies');

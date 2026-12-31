@@ -1267,6 +1267,7 @@ const virtualBtn = control('virtualBtn', HTMLButtonElement);
 const printBtn = control('printBtn', HTMLButtonElement), previewBtn = control('previewBtn', HTMLButtonElement);
 /** @type {VirtualPrinter | null} */
 let sim = null;   // the connected virtual printer, if any
+let connecting = false, printing = false;
 /** @param {string} text @param {string} [kind] */
 function setStatus(text, kind = '') { statusEl.textContent = text; statusEl.className = 'pill ' + kind; }
 function showConnection(idle = 'Not connected') {
@@ -1280,6 +1281,7 @@ function showConnection(idle = 'Not connected') {
   virtualBtn.setAttribute('aria-pressed', String(!!sim));
   printBtn.textContent = sim ? 'Print (virtual)' : 'Print';
   control('simBar', HTMLElement).hidden = !sim;
+  syncPrintActions();
 }
 Printer.onDisconnected = onDisconnected;
 /** @param {Connection} printer */
@@ -1289,51 +1291,55 @@ function onDisconnected(printer) {
   showConnection('Disconnected');
 }
 
-async function connectVirtual() {
-  Printer.disconnect();
-  setStatus('Connecting…', 'busy');
-  sim = await newVirtualPrinter();
-  showConnection();
-}
-async function connectReal() {
-  if (sim) sim.disconnect();
+/** @param {boolean} virtual */
+async function toggleConnection(virtual) {
+  if (printing || connecting || (!virtual && !navigator.bluetooth)) return;
+  if (virtual && sim) return sim.disconnect();
+  if (!virtual && Printer.connected) return Printer.disconnect();
+  connecting = true;
+  syncPrintActions();
   try {
+    (sim || Printer).disconnect();
     setStatus('Connecting…', 'busy');
-    await Printer.connect();
+    if (virtual) sim = await newVirtualPrinter();
+    else await Printer.connect();
     showConnection();
   } catch (e) {
     if (e instanceof Error && e.name === 'NotFoundError') showConnection();
     else setStatus(messageOf(e), 'err');
+  } finally {
+    connecting = false;
+    syncPrintActions();
   }
 }
-let printing = false;
-virtualBtn.onclick = () => {
-  if (printing) return;
-  return sim ? sim.disconnect() : connectVirtual();
-};
-connectBtn.onclick = () => {
-  if (printing || !navigator.bluetooth) return;
-  return Printer.connected ? Printer.disconnect() : connectReal();
-};
+const connectVirtual = () => toggleConnection(true);
+virtualBtn.onclick = connectVirtual;
+connectBtn.onclick = () => toggleConnection(false);
 
 const copiesInput = control('copies', HTMLInputElement), copiesWarn = control('copiesWarn', HTMLElement);
 copiesInput.oninput = () => { copiesWarn.hidden = validCopies(copiesInput.valueAsNumber); };
+/** @param {boolean} preview */
+function canSend(preview) {
+  return !printing && !qrPrintError && (preview || (!connecting && (sim || Printer).connected));
+}
 function syncPrintActions() {
-  printBtn.disabled = previewBtn.disabled = printing || !!qrPrintError;
+  printBtn.disabled = !canSend(false);
+  previewBtn.disabled = !canSend(true);
+  connectBtn.disabled = printing || connecting || !navigator.bluetooth;
+  virtualBtn.disabled = printing || connecting;
 }
 /** @param {boolean} active */
 function setPrinting(active) {
   printing = active;
   syncPrintActions();
-  connectBtn.disabled = active || !navigator.bluetooth;
-  for (const field of [virtualBtn, modelSel, presetSel, lengthInput, heightInput,
+  for (const field of [modelSel, presetSel, lengthInput, heightInput,
     copiesInput, control('useRoll', HTMLButtonElement), control('protocol', HTMLSelectElement),
     control('orient', HTMLSelectElement), control('density', HTMLSelectElement)]) field.disabled = active;
   control('tplList', HTMLElement).inert = active;
 }
 /** @param {boolean} preview */
 async function send(preview) {
-  if (printing || qrPrintError) return;
+  if (!canSend(preview)) return;
   const progress = control('progress', HTMLElement);
   progress.textContent = '';
   if (!validSize(true)) return;
@@ -1347,23 +1353,20 @@ async function send(preview) {
   const printer = simulator || (preview ? null : Printer);
   setPrinting(true);
   /** @param {number} f */
-  const onProgress = f => progress.textContent = `Sending… ${Math.round(f * 100)}%`;
+  const onProgress = f => progress.textContent = `Preparing… ${Math.round(f * 100)}%`;
   try {
+    progress.textContent = 'Preparing…';
     if (printer === Printer) {
       const { bitmap, options } = prepareJob(copies);
-      if (!Printer.connected) await connectReal();
-      if (!Printer.connected) return;
-      progress.textContent = 'Sending…';
       await Printer.printBitmap(bitmap, options, onProgress);
       progress.textContent = `Printed ${copies} label${copies > 1 ? 's' : ''} ✓`;
     } else {
-      progress.textContent = 'Sending…';
       if (simulator) {
         simulator.virtual.fault = control('fault', HTMLSelectElement).value;
         showConnection();
       }
       await previewPrint(copies, onProgress, simulator);
-      progress.textContent = 'Virtual print done. No label was printed.';
+      progress.textContent = control('virtualDone', HTMLElement).textContent;
     }
   } catch (e) {
     progress.textContent = '';
@@ -1377,7 +1380,8 @@ async function send(preview) {
     const dialog = control('preview', HTMLDialogElement);
     if (dialog.open) dialog.addEventListener('close', () => {
       const trigger = preview ? previewBtn : printBtn;
-      (trigger.disabled ? control('qrError', HTMLElement) : trigger).focus();
+      if (qrPrintError) control('qrError', HTMLElement).focus();
+      else (trigger.disabled ? previewBtn : trigger).focus({ preventScroll: true });
     }, { once: true });
   }
 }
@@ -1387,7 +1391,7 @@ previewBtn.onclick = () => send(true);
 // ============================================================================
 //  Boot
 // ============================================================================
-if (!navigator.bluetooth) { control('btBanner', HTMLElement).hidden = false; connectBtn.disabled = true; }
+if (!navigator.bluetooth) control('btBanner', HTMLElement).hidden = false;
 for (const [k, id] of [['labeler.model', 'model'], ['labeler.protocol', 'protocol'], ['labeler.orient', 'orient']]) {
   const v = localStorage.getItem(k); if (v) control(id, HTMLSelectElement).value = v;
 }

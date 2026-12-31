@@ -142,6 +142,44 @@ test('moving a selected item keeps the lower Properties controls in place', asyn
   await expect(page.locator('#frontBtn')).toBeInViewport({ ratio: 1 });
 });
 
+for (const [width, height, fontSize = '100%'] of [
+  [1280, 800], [901, 480], [320, 568], [568, 320], [320, 568, '200%'],
+]) {
+  test(`print progress keeps the editor still at ${width} × ${height}, ${fontSize} text`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await chooseStarter(page, 'Pantry jar');
+    await page.locator('html').evaluate((el, size) => el.style.fontSize = size, fontSize);
+    await connectVirtual(page);
+    const print = page.locator('#printBtn'), progress = page.locator('#progress');
+    await print.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const geometry = () => page.evaluate(() => Object.fromEntries([
+      'html', '.workspace', '.editor', '.center', '#stage', '#view', '.printbar',
+      '#copies', '#density', '#previewBtn', '#printBtn', '#progress', 'footer',
+    ].map(selector => {
+      const el = document.querySelector(selector);
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return [selector, [x, y, width, height, el.scrollTop, el.scrollHeight]];
+    })));
+    await expect(progress).toHaveRole('status');
+    await expect(progress).toBeEmpty();
+    const before = await geometry();
+    await print.click();
+    await expect(progress).toHaveText(/^Preparing… \d+%$/);
+    expect(await geometry()).toEqual(before);
+    await expectPrint(page);
+    expect(await geometry()).toEqual(before);
+    await page.keyboard.press('Escape');
+    await expect(print).toBeFocused();
+    expect(await geometry()).toEqual(before);
+    await expect(progress).toBeInViewport({ ratio: 1 });
+    for (const selector of ['.printbar', '#progress']) {
+      expect(await page.locator(selector).evaluate(el =>
+        el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    }
+    await expectPinnedFrame(page);
+  });
+}
+
 test('a narrow print bar gives invalid copies a full row and keeps the actions reachable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await chooseStarter(page, 'Appliance info');
