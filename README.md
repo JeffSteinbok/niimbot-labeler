@@ -2,9 +2,13 @@
 
 A small label designer that prints to Niimbot label printers over Bluetooth, straight from Chrome.
 
-## Run it
+## Use it
 
-Double-click `start.command`. It serves this folder on `http://localhost:8765/` (this Mac only) and opens it in Google Chrome. Chrome is required because printing uses Web Bluetooth.
+**Open https://jeffsteinbok.github.io/niimbot-labeler/** in Chrome or Edge on desktop or Android. Printing uses Web Bluetooth, which Safari and iOS don't have.
+
+### Offline
+
+Double-click `start.command`. It serves this folder on `http://localhost:8765/` (this Mac only) and opens it in Google Chrome.
 
 ## Features
 
@@ -29,7 +33,7 @@ Add a row to `LABELS` in `labels.js`; the comments there describe each field. Fo
 
 ## Saved data
 
-The current label, printer settings and templates are stored in Chrome's local storage for `localhost:8765`, not in this folder. Clearing Chrome's site data or opening the app on another port loses them.
+The current label, printer settings and templates are stored in the browser's local storage, not in this folder, and each site has its own. Templates saved at `localhost:8765` don't appear on the GitHub Pages site, or the other way round. The same goes for another local port. Clearing the browser's site data deletes them.
 
 ## Credits
 
