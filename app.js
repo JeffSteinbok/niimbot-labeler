@@ -359,13 +359,19 @@ function drawBorder(ctx) {
   else ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
 }
 
+const stage = control('stage', HTMLElement);
+const stackedEditor = () => getComputedStyle(stage).position === 'sticky';
+
 // The physical label (outline, tail, unprintable strips) with the printable bitmap on top. Screen only.
 function drawPreview() {
   const { W, H, full, top } = dims(), def = labelDef();
   const PAD = 2, tail = def && def.tail ? def.tail.len * DPMM : 0;
   const flipped = control('orient', HTMLSelectElement).value === 'ccw';
-  const fit = (control('stage', HTMLElement).clientWidth - 66 - 2 * PAD) / (W + tail);
-  scale = fit >= 1 ? Math.min(6, Math.floor(fit), Math.floor(420 / full) || 1) : Math.max(0.25, fit);
+  const inset = 2 * (parseFloat(getComputedStyle(stage).paddingLeft) + PAD);
+  const fit = (stage.clientWidth - inset) / (W + tail);
+  // Fit the whole label inside the sticky preview, including on short landscape screens.
+  scale = stackedEditor() ? Math.min(fit, (stage.clientHeight - inset) / full, 6)
+    : fit >= 1 ? Math.min(6, Math.floor(fit), Math.floor(420 / full) || 1) : Math.max(0.25, fit);
   view.width = Math.round((W + tail) * scale) + 2 * PAD;
   view.height = Math.round(full * scale) + 2 * PAD;
   const left = PAD + (flipped ? tail * scale : 0);
@@ -448,7 +454,7 @@ function printBitmap() {
 // ============================================================================
 /**
  * @type {null | ({el: EditorElement, sx: number, sy: number} &
- *   ({mode: 'move', ox: number, oy: number} | {mode: 'resize', ow: number, oh: number}))}
+ *   ({mode: 'move', ox: number, oy: number, newSelection: boolean} | {mode: 'resize', ow: number, oh: number}))}
  */
 let drag = null;
 /** @param {PointerEvent} e */
@@ -471,8 +477,8 @@ view.addEventListener('pointerdown', e => {
   } else {
     const hit = hitTest(x, y);
     S.sel = hit ? hit.id : null;
-    if (hit) drag = { mode: 'move', el: hit, sx: x, sy: y, ox: hit.x, oy: hit.y };
-    buildProps();
+    if (hit) drag = { mode: 'move', el: hit, sx: x, sy: y, ox: hit.x, oy: hit.y, newSelection: hit !== s };
+    if (hit !== s) buildProps();
   }
   view.setPointerCapture(e.pointerId);
   render();
@@ -499,7 +505,14 @@ view.addEventListener('pointermove', e => {
   syncGeomInputs(el);
   render();
 });
-view.addEventListener('pointerup', () => { drag = null; });
+view.addEventListener('pointerup', () => {
+  // Taps revisit Properties, but fine-tuning the same item should keep the current scroll position.
+  if (drag?.mode === 'move' && (drag.newSelection || (drag.el.x === drag.ox && drag.el.y === drag.oy))) {
+    revealProperties();
+  }
+  drag = null;
+});
+view.addEventListener('pointercancel', () => { drag = null; });
 
 document.addEventListener('keydown', e => {
   const tag = document.activeElement?.tagName || '';
@@ -517,6 +530,17 @@ document.addEventListener('keydown', e => {
 // ============================================================================
 const geometry = /** @type {const} */ (['x', 'y', 'w', 'h']);
 const props = control('props', HTMLElement);
+function revealProperties() {
+  if (!stackedEditor()) return;
+  // Leave the keyboard closed on touch. Tab goes straight to the first editable field.
+  const title = control('propertiesTitle', HTMLElement);
+  title.focus({ preventScroll: true });
+  if (title.getBoundingClientRect().top < stage.getBoundingClientRect().bottom) {
+    title.scrollIntoView({ block: 'start' });
+  } else {
+    props.querySelector('textarea, input, button')?.scrollIntoView({ block: 'nearest' });
+  }
+}
 /** @param {Box} el */
 function syncGeomInputs(el) {
   for (const k of geometry) {
@@ -524,7 +548,8 @@ function syncGeomInputs(el) {
     if (input instanceof HTMLInputElement) input.value = String(el[k]);
   }
 }
-function buildProps() {
+/** @param {string} [restoreFocus] */
+function buildProps(restoreFocus) {
   const el = sel();
   if (!el) {
     props.innerHTML = `<p class="empty">Click something on the label to edit it, or add text, an image, a QR code or an icon from the toolbar.</p>`;
@@ -561,6 +586,10 @@ function buildProps() {
   h += `<h2 style="margin-top:20px">Position (dots, 8 per mm)</h2><div class="grid2">${num('x', 'X')}${num('y', 'Y')}${num('w', 'Width')}${num('h', 'Height')}</div>
     <div class="row" style="margin-top:12px">${el.type === 'line' ? '' : '<button id="fillBtn">Fill label</button>'}<button id="frontBtn">Bring to front</button></div>`;
   props.innerHTML = h;
+  if (restoreFocus) {
+    const target = props.querySelector(restoreFocus);
+    if (target instanceof HTMLElement) target.focus();
+  }
 
   props.querySelectorAll('[data-k]').forEach(inp => {
     if (!(inp instanceof HTMLInputElement || inp instanceof HTMLSelectElement || inp instanceof HTMLTextAreaElement)) return;
@@ -580,7 +609,7 @@ function buildProps() {
         if (k === 'auto' && inp instanceof HTMLInputElement) {
           el.auto = inp.checked;
           if (!el.auto) el.size = layoutText(el).size;
-          buildProps();
+          buildProps('[data-k=auto]');
         }
       } else if (el.type === 'qr' && k === 'ecc') {
         el.ecc = inp.value;
@@ -595,14 +624,14 @@ function buildProps() {
     if (!(b instanceof HTMLButtonElement) || el.type !== 'text') return;
     const k = b.dataset.toggle;
     if (k === 'bold' || k === 'italic' || k === 'invert') {
-      b.onclick = () => { el[k] = !el[k]; buildProps(); render(); };
+      b.onclick = () => { el[k] = !el[k]; buildProps(`[data-toggle=${k}]`); render(); };
     }
   });
   props.querySelectorAll('[data-align]').forEach(b => {
     if (!(b instanceof HTMLButtonElement) || el.type !== 'text') return;
     const align = b.dataset.align;
     if (align === 'left' || align === 'center' || align === 'right') {
-      b.onclick = () => { el.align = align; buildProps(); render(); };
+      b.onclick = () => { el.align = align; buildProps(`[data-align=${align}]`); render(); };
     }
   });
   const rep = document.getElementById('replaceImg');
@@ -635,7 +664,7 @@ const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': 
 //  Toolbar
 // ============================================================================
 /** @param {EditorElement} el */
-function add(el) { S.elements.push(el); S.sel = el.id; buildProps(); render(); }
+function add(el) { S.elements.push(el); S.sel = el.id; buildProps(); render(); revealProperties(); }
 function removeSel() { S.elements = S.elements.filter(e => e.id !== S.sel); S.sel = null; buildProps(); render(); }
 
 /** @param {(src:string)=>void} cb */
@@ -673,7 +702,11 @@ document.querySelectorAll('[data-add]').forEach(b => {
 
 const iconMenu = control('iconMenu', HTMLElement);
 iconMenu.innerHTML = ICONS.map(i => `<button data-icon="${i}">${i}</button>`).join('');
-control('iconBtn', HTMLButtonElement).onclick = e => { e.stopPropagation(); iconMenu.hidden = !iconMenu.hidden; };
+control('iconBtn', HTMLButtonElement).onclick = e => {
+  e.stopPropagation();
+  iconMenu.hidden = !iconMenu.hidden;
+  if (!iconMenu.hidden) iconMenu.scrollIntoView({ block: 'nearest' });
+};
 document.addEventListener('click', () => iconMenu.hidden = true);
 iconMenu.addEventListener('click', e => {
   const ic = e.target instanceof HTMLElement && e.target.dataset.icon; if (!ic) return;
@@ -1254,6 +1287,12 @@ async function send(preview) {
     console.error(e);
   } finally {
     setPrinting(false);
+    // Disabling the initiating button during the job clears the dialog's native return focus.
+    const dialog = control('preview', HTMLDialogElement);
+    if (dialog.open) dialog.addEventListener('close', () => {
+      const trigger = preview ? previewBtn : printBtn;
+      (trigger.disabled ? control('qrError', HTMLElement) : trigger).focus();
+    }, { once: true });
   }
 }
 printBtn.onclick = () => send(false);
@@ -1271,7 +1310,12 @@ setupRollLookup();
 listTemplates();
 const saved = JSON.parse(localStorage.getItem('labeler.current') || 'null');
 loadDesign(saved && saved.elements ? saved : STARTERS[0]);   // 12 × 40 for a new label
-window.addEventListener('resize', render);
+window.addEventListener('resize', () => {
+  render();
+  // A software keyboard can shrink the workspace after a field has received focus.
+  const active = document.activeElement;
+  if (active && props.contains(active) && stackedEditor()) active.scrollIntoView({ block: 'nearest' });
+});
 document.fonts && document.fonts.ready.then(render);
 
 const catalog = { labels: LABELS, fonts: [...FONTS.map(([font]) => font), SYMBOL_FONT] };

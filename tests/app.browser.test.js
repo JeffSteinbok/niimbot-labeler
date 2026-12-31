@@ -474,6 +474,24 @@ test('inspection reports missing, stray and oversized rows without losing earlie
   expect(wide.warnings.join(' ')).toMatch(/blank/);
 });
 
+test('a failed job unlocks settings without enabling a QR that became invalid during the job', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  click('[data-add=qr]');
+  await window.connectVirtual();
+  $('#fault').value = 'paper';
+  const pending = window.send(false);
+  input('[data-k=text]', '');
+  await pending;
+  expect($('#status').textContent).toContain('code 2');
+  expect($('#progress').textContent).toBe('');
+  expect($('#model').disabled).toBe(false);
+  expect($('#printBtn').disabled).toBe(true);
+  expect($('#previewBtn').disabled).toBe(true);
+  input('[data-k=text]', 'Valid again');
+  expect($('#printBtn').disabled).toBe(false);
+  expect($('#previewBtn').disabled).toBe(false);
+});
+
 test('virtual printing uses selected stock, reports failures and re-enables controls', async () => {
   preset('192:clear-14x25');
   click('[data-add=line]');
