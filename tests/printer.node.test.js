@@ -53,6 +53,26 @@ test('the receiver resynchronizes, buffers split payloads and matches replies ou
 const bitmap = { head: 96, width: 8, rows: [0, 0, 0xc1, 0x80].map(b => Uint8Array.of(b)) };
 const options = { copies: 2, density: 3, labelType: 5, protocol: 'v2' };
 
+test.each(['v1', 'v2'])('%s rejects invalid quantities before writing and sends both limits exactly', async protocol => {
+  const p = await finish(createVirtualPrinter('Virtual'));
+  const write = vi.spyOn(p, 'write');
+  for (const copies of [0, -1, 1.5, 100, NaN, Infinity]) {
+    await expect(p.printBitmap(bitmap, { ...options, copies, protocol })).rejects.toThrow(/whole number/);
+  }
+  expect(write).not.toHaveBeenCalled();
+  for (const copies of [1, 99]) {
+    write.mockClear();
+    await finish(p.printBitmap(bitmap, { ...options, copies, protocol }));
+    const commands = write.mock.calls.map(([bytes]) => [bytes[2], ...bytes.slice(4, -3)]);
+    if (protocol === 'v1') expect(commands).toContainEqual([0x15, 0, copies]);
+    else {
+      expect(commands).toContainEqual([1, 0, copies, 0, 0, 0, 0, 0]);
+      expect(commands).toContainEqual([0x13, 0, 4, 0, 8, 0, copies]);
+    }
+    expect(p.virtual.job).toMatchObject({ copies, printed: copies, ended: true, errors: new Set() });
+  }
+});
+
 test.each(['v1', 'v2'])('%s sends the expected print, page and copy commands and reproduces every row', async protocol => {
   const p = await finish(createVirtualPrinter('Virtual'));
   const write = vi.spyOn(p, 'write');

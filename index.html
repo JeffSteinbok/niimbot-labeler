@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>NIIMBOT Labeler</title>
 <meta name="description" content="Design labels in your browser and print over Bluetooth to a NIIMBOT D11, D101 or D110. Try the virtual printer without a device.">
 <meta property="og:type" content="website">
@@ -61,9 +61,14 @@
   .simbar select { width: auto; }
   dialog { width: min(900px, 94vw); border: 1px solid var(--line); border-radius: 10px; padding: 18px; color: var(--ink); }
   dialog::backdrop { background: rgba(0,0,0,.4); }
-  dialog .row { align-items: center; }
-  dialog .row h2 { margin: 0; }
-  dialog .row > button { flex: 0; }
+  .preview-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  #previewTitle { flex: 1 1 18rem; margin: 0; font-size: .875rem; letter-spacing: normal; text-transform: none; color: var(--ink); }
+  .preview-header button { font-size: .875rem; white-space: normal; min-height: 36px; }
+  @media (max-width: 560px) {
+    dialog { padding: 12px; }
+    #previewTitle { flex-basis: 100%; }
+    .preview-header button { flex: auto; }
+  }
   dialog canvas { max-width: 100%; display: block; }
   #bigView { height: auto !important; }
   #jobWarnings { padding-left: 18px; }
@@ -73,16 +78,11 @@
   .pill.ok { background: #e2f3e9; color: var(--ok); }
   .pill.busy { background: #e6ecfd; color: var(--accent); }
   .pill.err { background: #fbe7e3; color: var(--danger); }
-  main { flex: 1; display: grid; grid-template-columns: 264px minmax(0, 1fr) 280px; min-height: 12rem; }
+  main { flex: 1; display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 12rem; }
+  .editor { display: grid; grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
   aside, .center { padding: 16px; overflow: auto; }
   aside.left { border-right: 1px solid var(--line); background: var(--panel); }
-  aside.right { border-left: 1px solid var(--line); background: var(--panel); }
-  @media (max-width: 800px) {
-    header { gap: 6px 10px; padding: 8px 12px; }
-    main { flex: none; grid-template-columns: minmax(0, 1fr); }
-    .center { order: -1; }
-    aside.left, aside.right { border: 0; border-top: 1px solid var(--line); }
-  }
+  aside.right { grid-column: 2; grid-row: 1 / -1; border-left: 1px solid var(--line); background: var(--panel); }
   h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
   section + section { margin-top: 22px; }
   label, .field-caption { display: block; font-size: 13px; margin: 8px 0 4px; color: var(--muted); }
@@ -102,18 +102,25 @@
   .row { display: flex; gap: 8px; align-items: end; }
   .row > * { flex: 1; }
   .row > button { flex: 0; }
-  .toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
-  .toolbar .spacer { flex: 1; }
-  .stage { background: repeating-conic-gradient(#e9e9e4 0 25%, #f1f1ed 0 50%) 0 0 / 16px 16px; border: 1px solid var(--line); border-radius: 10px; padding: 32px; display: flex; justify-content: center; align-items: center; min-height: 240px; overflow: auto; }
+  .toolbar, .toolbar [role=group] { display: flex; flex-wrap: wrap; gap: 6px; }
+  .toolbar { justify-content: space-between; column-gap: 16px; margin-bottom: 12px; }
+  .toolbar button { min-height: 36px; padding-inline: 9px; }
+  #delBtn, #clearBtn { color: var(--danger); }
+  .stage { background: repeating-conic-gradient(#e9e9e4 0 25%, #f1f1ed 0 50%) 0 0 / 16px 16px; border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; justify-content: safe center; align-items: center; min-height: clamp(140px, 50dvh - 170px, 240px); overflow: auto; }
   #view { display: block; flex: none; filter: drop-shadow(0 2px 8px rgba(0,0,0,.14)); cursor: default; touch-action: none; }
   .warn { color: var(--danger); font-size: 12px; line-height: 1.45; margin: 6px 0; }
   .hint { font-size: 12px; color: var(--muted); margin: 10px 2px 0; }
-  .printbar { margin-top: 18px; display: flex; gap: 14px; align-items: end; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .printbar { position: relative; display: flex; gap: 8px; align-items: end; flex-wrap: wrap; background: var(--panel); border-top: 1px solid var(--line); padding: 12px; }
   .printbar label { margin-top: 0; }
-  .printbar .field { width: 110px; }
-  .printbar .grow { flex: 1; }
-  .printbar button.primary { padding: 9px 22px; font-size: 14px; }
-  #progress { font-size: 12px; color: var(--muted); min-height: 1em; }
+  .printbar .field { flex: 1 0 68px; max-width: 110px; }
+  .printbar .field + .field { flex-basis: 94px; }
+  .print-actions { display: flex; gap: 8px; margin-left: auto; }
+  .printbar :is(input, select, button) { min-height: 40px; }
+  .printbar button.primary { min-width: 80px; font-size: 14px; }
+  #copiesWarn, #progress { flex-basis: 100%; }
+  #progress { font-size: 12px; color: var(--muted); }
+  /* Keep the live region available before the first progress announcement. */
+  #progress:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
   #templateFiles { display: flex; gap: 8px; margin-top: 8px; }
   #templateFiles button { flex: 1; padding-inline: 4px; }
   #templateStatus { margin: 6px 0 0; overflow-wrap: anywhere; }
@@ -124,19 +131,46 @@
   #tplList li .tag { font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
   #tplList li .x { border: none; background: none; color: var(--muted); padding: 0 4px; }
   #tplList li .x:hover { color: var(--danger); }
-  .iconpick { position: relative; }
-  #iconMenu { position: absolute; top: 110%; left: 0; z-index: 10; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px; display: grid; grid-template-columns: repeat(6, 34px); gap: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+  .insert-actions { position: relative; }
+  #iconMenu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 10; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px; display: grid; grid-template-columns: repeat(6, 34px); gap: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
   #iconMenu[hidden] { display: none; }
   #iconMenu button { width: 34px; height: 34px; padding: 0; font-size: 18px; font-family: "Apple Symbols", "Segoe UI Symbol", sans-serif; }
   .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
   .seg button { flex: 1; border: none; border-radius: 0; }
   .seg button + button { border-left: 1px solid var(--line); }
   .seg button.on { background: var(--ink); color: #fff; }
+  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
   .empty { font-size: 13px; color: var(--muted); line-height: 1.5; }
   .muted { color: var(--muted); font-size: 12px; line-height: 1.45; }
   details summary { cursor: pointer; font-size: 13px; color: var(--muted); }
   .banner { margin: 12px 20px 0; padding: 10px 14px; border-radius: 8px; background: #fbe7e3; color: var(--danger); font-size: 13px; }
+  @media (max-width: 900px) {
+    header { gap: 6px 10px; padding: 8px 12px; }
+    header button { padding-inline: 8px; }
+    .workspace { --stage-height: min(22dvh, 184px); scroll-padding-block: 8px; }
+    #qrError, .right :is(h2, input, select, textarea, button), .printbar :is(input, select, button) { scroll-margin-top: var(--stage-height); }
+    main { display: flex; flex-direction: column; flex: none; }
+    .editor { order: -1; display: flex; flex-direction: column; padding: 12px; }
+    .center { display: contents; }
+    .toolbar [role=group] { flex-grow: 1; }
+    .toolbar button { flex: auto; }
+    .stage { position: sticky; top: 0; z-index: 1; min-height: 0; height: var(--stage-height); padding: 8px; }
+    aside.right, .printbar { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; }
+    aside.left { border: 0; border-top: 1px solid var(--line); }
+    .hint { order: 1; }
+    #props textarea { font-size: 16px; }
+  }
+  @media (max-width: 480px) {
+    .simbar b { flex-basis: 100%; }
+    .toolbar button { padding-inline: 6px; }
+    .printbar .field { max-width: none; }
+    .print-actions { width: 100%; }
+    .print-actions button { flex: 1; }
+  }
+  @media (max-width: 380px) {
+    .insert-actions > button { flex-basis: 26%; }
+  }
 </style>
 </head>
 <body>
@@ -175,9 +209,10 @@
       <h2>Label</h2>
       <select id="labelPreset" aria-label="Label size"></select>
       <div class="grid2">
-        <div><label for="labelLen">Length (mm)</label><input id="labelLen" type="number" min="10" max="200" step="1"></div>
-        <div><label for="labelH">Height (mm)</label><input id="labelH" type="number" min="4" max="30" step="0.5"></div>
+        <div><label for="labelLen">Length (mm)</label><input id="labelLen" type="number" step="1" required aria-describedby="sizeWarn"></div>
+        <div><label for="labelH">Height (mm)</label><input id="labelH" type="number" step="0.5" required aria-describedby="sizeWarn"></div>
       </div>
+      <p id="sizeWarn" class="warn" role="alert" hidden></p>
       <p id="labelWarn" class="warn" hidden></p>
       <p id="labelNote" class="muted" hidden></p>
       <label class="check" id="mirrorRow" hidden><input type="checkbox" id="mirror"> Same on both faces</label>
@@ -243,40 +278,46 @@
     </section>
   </aside>
 
-  <section class="center">
-    <div class="toolbar">
-      <button data-add="text">+ Text</button>
-      <button data-add="image">+ Image</button>
-      <button data-add="qr">+ QR code</button>
-      <button data-add="line">+ Line</button>
-      <div class="iconpick">
-        <button id="iconBtn">+ Icon</button>
-        <div id="iconMenu" hidden></div>
+  <div class="editor">
+    <section class="center">
+      <div class="toolbar">
+        <div class="insert-actions" role="group" aria-label="Add to label">
+          <button data-add="text">+ Text</button>
+          <button data-add="image">+ Image</button>
+          <button data-add="qr">+ QR code</button>
+          <button data-add="line">+ Line</button>
+          <button id="iconBtn">+ Icon</button>
+          <div id="iconMenu" hidden></div>
+        </div>
+        <div role="group" aria-label="Edit label">
+          <button id="dupBtn">Duplicate</button>
+          <button id="delBtn">Delete</button>
+          <button id="clearBtn">Clear all</button>
+        </div>
       </div>
-      <span class="spacer"></span>
-      <button id="dupBtn">Duplicate</button>
-      <button id="delBtn">Delete</button>
-      <button id="clearBtn">Clear all</button>
-    </div>
-    <div class="stage" id="stage"><canvas id="view"></canvas></div>
-    <p id="qrError" class="warn" role="alert" hidden></p>
-    <p class="hint">Drag to move, and drag the corner handle to resize. Arrow keys nudge (hold Shift for bigger steps). Type <b>{date}</b> in any text to insert today's date. The white area of the preview is what will print.</p>
+      <div class="stage" id="stage"><canvas id="view"></canvas></div>
+      <p id="qrError" class="warn" role="alert" tabindex="-1" hidden></p>
+      <p class="hint">Drag to move, and drag the corner handle to resize. Arrow keys nudge (hold Shift for bigger steps). Type <b>{date}</b> in any text to insert today's date. The white area of the preview is what will print.</p>
+    </section>
+
+    <aside class="right">
+      <h2 id="propertiesTitle" tabindex="-1">Properties</h2>
+      <div id="props"></div>
+    </aside>
 
     <div class="printbar">
-      <div class="field"><label for="copies">Copies</label><input id="copies" type="number" min="1" max="99" value="1"></div>
+      <div class="field"><label for="copies">Copies</label><input id="copies" type="number" min="1" max="99" value="1" step="1" required aria-describedby="copiesWarn"></div>
       <div class="field"><label for="density">Darkness</label>
         <select id="density"><option value="1">Light</option><option value="2" selected>Normal</option><option value="3">Dark</option></select>
       </div>
-      <div class="grow"><div id="progress"></div></div>
-      <button id="previewBtn">Preview print</button>
-      <button id="printBtn" class="primary">Print</button>
+      <div class="print-actions">
+        <button id="previewBtn">Preview print</button>
+        <button id="printBtn" class="primary">Print</button>
+      </div>
+      <div id="copiesWarn" role="alert" class="warn" hidden>Enter a whole number from 1 to 99 for Copies.</div>
+      <div id="progress" role="status"></div>
     </div>
-  </section>
-
-  <aside class="right">
-    <h2>Properties</h2>
-    <div id="props"></div>
-  </aside>
+  </div>
 </main>
 </div>
 <footer>
@@ -285,7 +326,7 @@
 </footer>
 <input type="file" id="fileIn" accept="image/*" hidden>
 <dialog id="preview" aria-labelledby="previewTitle">
-  <div class="row"><h2 id="previewTitle">Virtual print: no label was printed</h2><button id="pngBtn">Download PNG</button><button id="closePreview">Close</button></div>
+  <div class="preview-header"><h2 id="previewTitle">Virtual print: no label was printed</h2><button id="pngBtn">Download PNG</button><button id="closePreview">Close</button></div>
   <p class="muted">Rebuilt from the packets that would go to the printer. No label is used.</p>
   <ul id="jobWarnings"></ul>
   <canvas id="bigView"></canvas>

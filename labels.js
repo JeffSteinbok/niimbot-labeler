@@ -2,6 +2,10 @@
 // ============================================================================
 //  Printers and label stock. Edit this file to add labels you own.
 // ============================================================================
+// Custom stock bounds in mm, shared by the editor and template files.
+export const LENGTH = { min: 10, max: 200 };
+export const HEIGHT = { min: 4, max: 30 };
+
 //  head      printable width in dots (8 per mm)
 //  maxStock  widest roll the printer takes, mm
 //  protocol  default protocol for the printer

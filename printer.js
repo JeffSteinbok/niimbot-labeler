@@ -28,6 +28,9 @@ const CHAR    = 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f';
 /** @param {number} ms */
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+/** @param {number} copies */
+export const validCopies = copies => Number.isInteger(copies) && copies >= 1 && copies <= 99;
+
 export class PrinterConnection {
   /** @type {Device | null} */
   device = null;
@@ -142,6 +145,7 @@ export class PrinterConnection {
 
   /** @param {Bitmap} bitmap @param {PrintOptions} options @param {Progress} [onProgress] */
   async printBitmap({ rows, width, head }, { density, copies, protocol, labelType }, onProgress) {
+    if (!validCopies(copies)) throw RangeError('Copies must be a whole number from 1 to 99.');
     /** @param {number} n */
     const u16 = n => [(n >> 8) & 255, n & 255];
     const height = rows.length;
