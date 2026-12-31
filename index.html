@@ -3,7 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Labeler</title>
+<title>NIIMBOT Labeler</title>
+<meta name="description" content="Design labels in your browser and print over Bluetooth to a NIIMBOT D11, D101 or D110. Try the virtual printer without a device.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="NIIMBOT Labeler">
+<meta property="og:description" content="Design labels in your browser and print over Bluetooth to a NIIMBOT D11, D101 or D110. Try the virtual printer without a device.">
+<meta property="og:url" content="https://jeffsteinbok.github.io/niimbot-labeler/">
+<meta property="og:image" content="https://jeffsteinbok.github.io/niimbot-labeler/assets/social-preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="NIIMBOT Labeler — Design and print labels in your browser. A blue printer prints a POWER label.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="NIIMBOT Labeler">
+<meta name="twitter:description" content="Design labels in your browser and print over Bluetooth to a NIIMBOT D11, D101 or D110. Try the virtual printer without a device.">
+<meta name="twitter:image" content="https://jeffsteinbok.github.io/niimbot-labeler/assets/social-preview.png">
+<meta name="twitter:image:alt" content="NIIMBOT Labeler — Design and print labels in your browser. A blue printer prints a POWER label.">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32">
 <link rel="icon" type="image/png" sizes="150x150" href="assets/js-logo.png">
 <link rel="apple-touch-icon" href="assets/js-logo.png">
@@ -16,16 +31,26 @@
     color: var(--ink); background: var(--bg);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+  body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
   header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+  header h1 { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+  /* Frame the wordmark inside the supplied image's uneven white margins. */
+  header h1 img { width: 94px; height: 39px; object-fit: cover; object-position: 10% center; margin: -10px 0 -6px; }
   header .grow { flex: 1; }
   .gh { display: flex; padding: 4px; border-radius: 6px; color: var(--ink); }
   .gh:hover { background: #f0f0ec; }
+  footer .credit { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 500; color: var(--ink); }
   footer { padding: 8px 20px; text-align: center; font-size: 11px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--line); }
   label.check[hidden] { display: none; }
   #labelNote { white-space: pre-line; }
+  #rollLookup { margin-top: 10px; }
+  #rollLookup input { min-width: 0; }
+  #rollLookup .grid2 button { padding: 6px 2px; font-size: 12px; }
+  #rollLookup svg { display: block; margin: 0 auto 4px; }
+  #rollResult { overflow-wrap: anywhere; }
   header { flex-wrap: wrap; row-gap: 8px; }
+  #status { overflow-wrap: anywhere; }
+  .workspace { flex: 1; display: flex; flex-direction: column; overflow: auto; }
   #virtualBtn[aria-pressed=true] { background: var(--ink); color: #fff; }
   .simbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 20px; font-size: 13px; background: repeating-linear-gradient(45deg, #ffe9a8 0 14px, #fff4cf 14px 28px); border-bottom: 1px solid var(--line); }
   .simbar[hidden] { display: none; }
@@ -45,12 +70,13 @@
   .pill.ok { background: #e2f3e9; color: var(--ok); }
   .pill.busy { background: #e6ecfd; color: var(--accent); }
   .pill.err { background: #fbe7e3; color: var(--danger); }
-  main { flex: 1; display: grid; grid-template-columns: 264px minmax(0, 1fr) 280px; min-height: 0; }
+  main { flex: 1; display: grid; grid-template-columns: 264px minmax(0, 1fr) 280px; min-height: 12rem; }
   aside, .center { padding: 16px; overflow: auto; }
   aside.left { border-right: 1px solid var(--line); background: var(--panel); }
   aside.right { border-left: 1px solid var(--line); background: var(--panel); }
   @media (max-width: 800px) {
-    main { grid-template-columns: minmax(0, 1fr); }
+    header { gap: 6px 10px; padding: 8px 12px; }
+    main { flex: none; grid-template-columns: minmax(0, 1fr); }
     .center { order: -1; }
     aside.left, aside.right { border: 0; border-top: 1px solid var(--line); }
   }
@@ -112,7 +138,7 @@
 </head>
 <body>
 <header>
-  <h1>Labeler</h1>
+  <h1><img src="assets/niimbot.png" alt="NIIMBOT"> Labeler</h1>
   <span class="grow"></span>
   <a href="help.html" target="_blank" rel="noopener" style="font-size:13px;color:var(--ink)">Help</a>
   <span id="status" class="pill">Not connected</span>
@@ -122,6 +148,7 @@
     <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
   </a>
 </header>
+<div class="workspace">
 <div id="btBanner" class="banner" hidden>This browser doesn't support Web Bluetooth. Open this page in Google Chrome (or Edge) to print. You can still design labels.</div>
 <div id="simBar" class="simbar" hidden>
   <b>Virtual printer: nothing is printed on paper.</b>
@@ -143,7 +170,7 @@
   <aside class="left">
     <section>
       <h2>Label</h2>
-      <select id="labelPreset"></select>
+      <select id="labelPreset" aria-label="Label size"></select>
       <div class="grid2">
         <div><label>Length (mm)</label><input id="labelLen" type="number" min="10" max="200" step="1"></div>
         <div><label>Height (mm)</label><input id="labelH" type="number" min="4" max="30" step="0.5"></div>
@@ -152,6 +179,29 @@
       <p id="labelNote" class="muted" hidden></p>
       <label class="check" id="mirrorRow" hidden><input type="checkbox" id="mirror"> Same on both faces</label>
       <label class="check"><input type="checkbox" id="border"> Border around label</label>
+      <details id="rollLookup" hidden>
+        <summary>Look up a roll</summary>
+        <form id="rollForm">
+          <p id="rollHint" class="muted">Enter a roll ID or pick an example. Look up sends the ID to NIIMBOT.</p>
+          <div class="grid2">
+            <button type="button" data-roll="1000168" aria-label="Standard roll, ID 1000168">
+              <svg width="80" height="20" viewBox="0 0 80 20" aria-hidden="true"><rect x="10" y="1" width="60" height="18" rx="3" fill="none" stroke="currentColor"/></svg>
+              Standard
+            </button>
+            <button type="button" data-roll="1001190" aria-label="Cable flag, ID 1001190">
+              <svg width="80" height="20" viewBox="0 0 80 20" aria-hidden="true"><path d="M1 5H54V7H79V13H54V15H1ZM27.5 5V15" fill="none" stroke="currentColor"/></svg>
+              Cable flag
+            </button>
+          </div>
+          <label for="rollCode">NIIMBOT roll ID</label>
+          <div class="row">
+            <input id="rollCode" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{7}" required placeholder="7 digits" aria-describedby="rollHint">
+            <button type="submit">Look up</button>
+          </div>
+        </form>
+        <p id="rollResult" class="muted" role="status"></p>
+        <button id="useRoll" type="button" hidden>Use this roll</button>
+      </details>
     </section>
 
     <section>
@@ -224,7 +274,11 @@
     <div id="props"></div>
   </aside>
 </main>
-<footer>Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.</footer>
+</div>
+<footer>
+  <span class="credit">Made with <span role="img" aria-label="love">❤️</span> by Jeff Steinbok</span>
+  Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.
+</footer>
 <input type="file" id="fileIn" accept="image/*" hidden>
 <dialog id="preview" aria-labelledby="previewTitle">
   <div class="row"><h2 id="previewTitle">Virtual print: no label was printed</h2><button id="pngBtn">Download PNG</button><button id="closePreview">Close</button></div>

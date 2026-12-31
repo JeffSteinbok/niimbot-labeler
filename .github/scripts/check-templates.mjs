@@ -39,7 +39,7 @@ export async function checkTemplates(page) {
       }
     }
   });
-  await page.getByText('Cable flag', { exact: true }).click();
+  await page.locator('#tplList [data-s]').getByText('Cable flag', { exact: true }).click();
   const cable = await exportFile();
   assert.equal(cable.format, 'niimbot-labeler');
   assert.equal(cable.version, 1);

@@ -3,26 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Labeler help</title>
+<title>NIIMBOT Labeler Help</title>
+<meta name="description" content="Learn how to design labels, connect your printer over Bluetooth and troubleshoot printing in NIIMBOT Labeler.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="NIIMBOT Labeler Help">
+<meta property="og:description" content="Learn how to design labels, connect your printer over Bluetooth and troubleshoot printing in NIIMBOT Labeler.">
+<meta property="og:url" content="https://jeffsteinbok.github.io/niimbot-labeler/help.html">
+<meta property="og:image" content="https://jeffsteinbok.github.io/niimbot-labeler/assets/social-preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="NIIMBOT Labeler — Design and print labels in your browser. A blue printer prints a POWER label.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="NIIMBOT Labeler Help">
+<meta name="twitter:description" content="Learn how to design labels, connect your printer over Bluetooth and troubleshoot printing in NIIMBOT Labeler.">
+<meta name="twitter:image" content="https://jeffsteinbok.github.io/niimbot-labeler/assets/social-preview.png">
+<meta name="twitter:image:alt" content="NIIMBOT Labeler — Design and print labels in your browser. A blue printer prints a POWER label.">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32">
 <link rel="icon" type="image/png" sizes="150x150" href="assets/js-logo.png">
 <link rel="apple-touch-icon" href="assets/js-logo.png">
 <style>
   :root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: #1c1c1a; background: #f4f4f1; }
-  body { margin: 0; line-height: 1.55; font-size: 15px; }
-  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #e2e2dc; }
-  h1 { font-size: 17px; margin: 0; flex: 1; }
-  main { max-width: 720px; margin: 0 auto; padding: 8px 20px 32px; }
+  body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; line-height: 1.55; font-size: 15px; }
+  header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #e2e2dc; }
+  header h1 { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+  /* Frame the wordmark inside the supplied image's uneven white margins. */
+  header h1 img { width: 94px; height: 39px; object-fit: cover; object-position: 10% center; margin: -10px 0 -6px; }
+  main { flex: 1; overflow: auto; padding: 8px max(20px, (100% - 720px) / 2) 32px; }
   h2 { font-size: 18px; margin: 28px 0 8px; }
   h3 { font-size: 15px; margin: 18px 0 4px; }
   a { color: #2f5bea; }
   nav ul { columns: 2; padding-left: 18px; }
+  footer .credit { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 500; color: #1c1c1a; }
   footer { padding: 8px 20px; text-align: center; font-size: 11px; color: #6d6d68; background: #fff; border-top: 1px solid #e2e2dc; }
 </style>
 </head>
 <body>
-<header><h1>Labeler help</h1><a href="./">Back to the labeler</a></header>
-<main>
+<header>
+  <h1><img src="assets/niimbot.png" alt="NIIMBOT"> Labeler Help</h1>
+  <a href="./">Back to the labeler</a>
+</header>
+<main tabindex="0" aria-label="Labeler help">
 <nav aria-label="Contents"><ul>
   <li><a href="#browser">Browser requirements</a></li>
   <li><a href="#connect">Connecting</a></li>
@@ -50,6 +71,10 @@
 <h2 id="choose">Choosing the printer and label type</h2>
 <p>Choose your model under <b>Printer</b>: D101 (prints up to 24&nbsp;mm wide) or D11 / D110 (up to 12&nbsp;mm wide). The app doesn't detect the model, so pick it yourself.</p>
 <p>Choose your roll under <b>Label</b>, or enter a custom length and height in millimetres. Height is the width across the printer; length runs along the feed. The preview shows the label's outline and shades anything the printer can't print. Where the NIIMBOT app's name and ID for the stock are known, they appear under the list.</p>
+
+<h3>Look up a roll</h3>
+<p>Under <b>Label → Look up a roll</b>, enter the seven-digit roll ID or pick an example. Use <b>1000168</b> for the 12 × 40 mm standard roll or <b>1001190</b> for the cable flag. Press <b>Look up</b> to check the name and dimensions with NIIMBOT. A cable flag's tail wraps the cable and adds 35 mm to the 74 mm printable length for this example.</p>
+<p>Press <b>Use this roll</b> to apply a matching preset to the current design. Check the preview after resizing. If the service is unavailable or the roll has no matching preset, you can still choose a label manually.</p>
 
 <h2 id="design">Designing</h2>
 <ul>
@@ -95,9 +120,12 @@
 </ul>
 
 <h2 id="privacy">Privacy and credits</h2>
-<p>There is no account and no server. Designs, settings and templates stay in your browser, and printing goes directly from the browser to the printer.</p>
+<p>No account is required. Designs, settings and templates stay in your browser, and printing goes directly from the browser to the printer. Only when you press <b>Look up</b> does your browser send the roll ID to <code>print.niimbot.com</code>. The lookup includes no printer information or design content.</p>
 <p>QR codes use <a href="qrcode.js">QR Code Generator for JavaScript</a> by Kazuhiko Arase (MIT). The printer protocol follows <a href="https://github.com/MultiMote/niimbluelib" target="_blank" rel="noopener">niimbluelib</a>. <a href="https://github.com/JeffSteinbok/niimbot-labeler" target="_blank" rel="noopener">Source and issues on GitHub</a>.</p>
 </main>
-<footer>Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.</footer>
+<footer>
+  <span class="credit">Made with <span role="img" aria-label="love">❤️</span> by Jeff Steinbok</span>
+  Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.
+</footer>
 </body>
 </html>

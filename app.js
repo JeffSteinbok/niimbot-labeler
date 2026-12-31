@@ -1,5 +1,6 @@
 // @ts-check
 import { PRINTERS, LABELS } from './labels.js';
+import { lookupRoll } from './roll-lookup.js';
 import { Printer } from './printer.js';
 import { createVirtualPrinter } from './virtual-printer.js';
 import { readTemplate, writeTemplate } from './template-file.js';
@@ -711,6 +712,69 @@ modelSel.onchange = () => {
 control('protocol', HTMLSelectElement).onchange = () => localStorage.setItem('labeler.protocol', control('protocol', HTMLSelectElement).value);
 control('orient', HTMLSelectElement).onchange = () => { localStorage.setItem('labeler.orient', control('orient', HTMLSelectElement).value); render(); };
 
+// Only the selected local preset can change editor state.
+function setupRollLookup() {
+  const form = control('rollForm', HTMLFormElement);
+  const code = control('rollCode', HTMLInputElement);
+  const result = control('rollResult', HTMLElement);
+  const use = control('useRoll', HTMLButtonElement);
+  control('rollLookup', HTMLDetailsElement).hidden = false;
+  function clearRoll() {
+    use.hidden = true;
+    use.onclick = null;
+    result.textContent = '';
+  }
+  code.oninput = clearRoll;
+  for (const example of form.querySelectorAll('[data-roll]')) {
+    if (!(example instanceof HTMLButtonElement)) continue;
+    const id = example.dataset.roll;
+    if (!id) continue;
+    example.onclick = () => {
+      code.value = id;
+      clearRoll();
+      code.focus();
+    };
+  }
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (code.readOnly) return;
+    code.readOnly = true;
+    for (const button of form.querySelectorAll('button')) button.disabled = true;
+    clearRoll();
+    result.textContent = 'Looking up roll…';
+    try {
+      const roll = await lookupRoll(code.value);
+      // Keep geometry, media settings and printer selection under local control.
+      const preset = LABELS.find(l => String(l.niimbotId) === roll.oneCode &&
+        l.len === roll.len && l.h === roll.h && (l.tail?.len ?? 0) === roll.tail && roll.paperType === 1);
+      result.textContent = `${roll.name} · ${roll.h} × ${roll.len} mm` +
+        (roll.tail ? ` + ${roll.tail} mm tail` : '');
+      if (!preset) {
+        result.textContent += '. No matching preset. Check the roll before setting a size manually.';
+        return;
+      }
+      use.hidden = false;
+      use.onclick = () => {
+        const option = `${currentHead()}:${preset.id}`;
+        if (![...presetSel.options].some(o => o.value === option)) {
+          result.textContent = 'This roll does not fit the selected printer.';
+          return;
+        }
+        presetSel.value = option;
+        presetSel.dispatchEvent(new Event('change'));
+        use.hidden = true;
+        result.textContent = `Selected ${labelName(preset)}.`;
+        presetSel.focus();
+      };
+    } catch (error) {
+      result.textContent = messageOf(error);
+    } finally {
+      code.readOnly = false;
+      for (const button of form.querySelectorAll('button')) button.disabled = false;
+    }
+  };
+}
+
 // The box a layout is designed in: one face when mirrored, otherwise the whole printable area.
 const frame = () => mirrored() ? areas()[0] : { x: 0, y: 0, w: dims().W, h: dims().H };
 /** @param {number} len @param {number} h @param {boolean} fromInput @param {string|null} [label] */
@@ -1100,6 +1164,7 @@ for (const [k, id] of [['labeler.model', 'model'], ['labeler.protocol', 'protoco
   const v = localStorage.getItem(k); if (v) control(id, HTMLSelectElement).value = v;
 }
 if (!localStorage.getItem('labeler.protocol')) control('protocol', HTMLSelectElement).value = printerFor(currentHead()).protocol;
+setupRollLookup();
 listTemplates();
 const saved = JSON.parse(localStorage.getItem('labeler.current') || 'null');
 loadDesign(saved && saved.elements ? saved : STARTERS[0]);   // 12 × 40 for a new label
