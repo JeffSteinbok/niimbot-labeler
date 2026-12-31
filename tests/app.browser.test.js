@@ -1,0 +1,344 @@
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import html from '../index.html?raw';
+import qrSource from '../qrcode.js?raw';
+import { LABELS, PRINTERS } from '../labels.js';
+import { virtualDevice } from '../virtual-printer.js';
+import standard from './fixtures/roll-1000168.json';
+import cable from './fixtures/roll-1001190.json';
+
+const $ = selector => document.querySelector(selector);
+const click = selector => $(selector).click();
+function change(selector, value, event = 'change') {
+  const field = $(selector);
+  field.value = value;
+  field.dispatchEvent(new Event(event, { bubbles: true }));
+}
+const input = (selector, value) => change(selector, value, 'input');
+const preset = value => change('#labelPreset', value);
+const line = (x, y, w = 1, h = 1) => ({ type: 'line', x, y, w, h });
+const empty = { label: '12x40', len: 40, h: 12, elements: [] };
+
+beforeAll(async () => {
+  // Run the entry module on the real editor markup in Vitest's isolated browser.
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  document.body.append(...doc.body.children);
+  document.head.append(Object.assign(document.createElement('script'), { textContent: qrSource }));
+  localStorage.clear();
+  await import('../app.js');
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  window.selectPrinter(192);
+  change('#orient', 'cw');
+  window.loadDesign(empty);
+  $('#copies').value = '1';
+  $('#fault').value = '';
+});
+
+afterEach(() => {
+  $('#preview').close();
+  window.sim?.disconnect();
+  window.Printer.disconnect();
+  vi.restoreAllMocks();
+});
+
+test('stock is offered on every compatible printer, with a stable unique template ID', () => {
+  expect(new Set(LABELS.map(l => l.id)).size).toBe(LABELS.length);
+  expect(PRINTERS.map(p => [p.head, p.protocol])).toEqual([[192, 'v2'], [96, 'v1']]);
+  for (const p of PRINTERS) {
+    const ids = Array.from($('#labelPreset').options, option => option.value)
+      .filter(value => value.startsWith(p.head + ':'));
+    expect(ids).toEqual(LABELS.filter(l => l.h <= p.maxStock).map(l => p.head + ':' + l.id));
+    expect(p.head).toBe(p.headMm * 8);
+  }
+  preset('96:12x40');
+  expect($('#protocol').value).toBe('v1');
+  change('#protocol', 'v2');
+  preset('192:25x25');
+  change('#model', '96');
+  expect($('#protocol').value).toBe('v2');
+  expect($('#labelWarn').textContent).toMatch(/up to 15 mm/);
+  expect($('#labelPreset').value).toBe('192:25x25');
+  preset('custom');
+  input('#labelLen', 30);
+  input('#labelH', 14);
+  expect($('#labelPreset').value).toBe('96:14x30');
+});
+
+test('starter layouts fit and preserve Name + phone while retired names remain valid for saved copies', () => {
+  const names = window.STARTERS.map(t => t.name);
+  expect(names).toContain('Name + phone');
+  for (const t of window.STARTERS) {
+    window.loadDesign(t);
+    expect(window.clippedElements(), t.name).toEqual([]);
+  }
+  for (const name of ['Warning', 'Name tag']) {
+    expect(names).not.toContain(name);
+    input('#tplName', name);
+    click('#saveTpl');
+    click('#clearBtn');
+    click('#tplList [data-u="0"]');
+    expect(window.S.elements.length).toBeGreaterThan(0);
+    expect($('#tplList [data-u="0"] .name').textContent).toBe(name);
+  }
+  click('#tplList [data-del="0"]');
+  expect(JSON.parse(localStorage.getItem('labeler.templates')).map(t => t.name)).toEqual(['Warning']);
+});
+
+test.each(['cw', 'ccw'])('%s rotates asymmetric corner dots and centres 100 dots in 13 bytes', orientation => {
+  window.loadDesign({ len: 74, h: 12.5, label: 'cable-12.5x109', elements: [line(0, 0), line(590, 99)] });
+  change('#orient', orientation);
+  const { rows, width, head } = window.printBitmap();
+  expect([rows.length, width, head]).toEqual([592, 104, 192]);
+  const ink = rows.flatMap((row, r) => [...row].flatMap((byte, i) => byte ? [[r, i, byte]] : []));
+  // Two padding bits at either edge, most significant bit first.
+  expect(ink).toEqual(orientation === 'cw' ? [[0, 12, 4], [590, 0, 32]] : [[1, 12, 4], [591, 0, 32]]);
+  const result = window.inspectJob({ raster: rows, cols: width, errors: [], ended: true });
+  expect(result.dots).toEqual(window.bits);
+  expect(result.warnings.join(' ')).toMatch(/outside the flag faces/);
+});
+
+test('25 mm stock centres the D101 print area and clips ink past the 192-dot head', async () => {
+  window.loadDesign({ label: '25x25', len: 25, h: 25, elements: [line(0, -2, 1, 4), line(199, 191, 1, 3)] });
+  const result = await window.previewPrint();
+  expect([result.full, result.H, result.top, result.job.cols]).toEqual([200, 192, 4, 192]);
+  expect(result.dots.reduce((n, b) => n + b, 0)).toBe(3);
+  expect([result.dots[800], result.dots[1000], result.dots[195 * 200 + 199]]).toEqual([1, 1, 1]);
+  expect(result.warnings.join(' ')).toMatch(/0.5 mm at each edge/);
+  expect(result.warnings.filter(w => w.includes('cut off'))).toHaveLength(2);
+  input('#trueScale', 120);
+  expect(localStorage.getItem('labeler.trueScale')).toBe('120');
+  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  click('#pngBtn');
+  expect(download.mock.instances[0].download).toBe('virtual-print.png');
+  click('#closePreview');
+});
+
+test('changing to cable stock fits text to one face and mirrors it without duplicating saved elements', async () => {
+  click('[data-add=text]');
+  click('#fillBtn');
+  preset('192:cable-12.5x109');
+  expect(window.S.mirror).toBe(true);
+  click('#border');
+  click('#mirror');
+  expect(window.S.elements[1].x - window.S.elements[0].x).toBe(296);
+  click('#mirror');
+  expect(window.S.elements).toHaveLength(1);
+  input('[data-k=x]', 312);
+  change('#orient', 'ccw');
+  const { dots } = await window.previewPrint();
+  expect(dots.some(Boolean)).toBe(true);
+  expect(dots.every((bit, i) => bit === dots[i - i % 592 + (i % 592 + 296) % 592])).toBe(true);
+  preset('192:12x40');
+  expect(window.S.elements[0].x).toBeLessThan(296);
+});
+
+test('round stock inscribes a square QR code and warns about ink outside the circles', async () => {
+  preset('192:round-14x28');
+  click('#border');
+  click('[data-add=qr]');
+  input('[data-k=ecc]', 'H');
+  input('[data-k=text]', 'QR');
+  input('[data-k=w]', 44);
+  expect($('[data-k=h]').value).toBe('44');
+  input('[data-k=x]', 140);
+  click('#fillBtn');
+  expect(window.S.elements[0]).toMatchObject({ x: 133, y: 21, w: 70, h: 70 });
+  input('[data-k=x]', 0);
+  input('[data-k=y]', 0);
+  const result = await window.previewPrint();
+  expect(result.warnings.join(' ')).toContain('outside the circles');
+});
+
+test('text formatting, wrapping, ordering and deletion apply only to the selection', () => {
+  click('[data-add=text]');
+  input('[data-k=font]', window.FONTS[1][0]);
+  input('[data-k=text]', 'A & <B> "C"\n{date}');
+  click('[data-toggle=italic]');
+  click('[data-toggle=bold]');
+  click('[data-toggle=invert]');
+  click('[data-align=left]');
+  click('[data-align=right]');
+  click('[data-k=auto]');
+  input('[data-k=size]', 24);
+  input('[data-k=w]', 35);
+  const first = window.S.elements[0];
+  expect(first).toMatchObject({ auto: false, bold: false, italic: true, invert: true, align: 'right' });
+  expect(window.layoutText(first).lines.length).toBeGreaterThan(2);
+  click('[data-toggle=invert]');
+  expect(window.clippedElements()).toContain(first);
+  click('[data-k=auto]');
+  click('#dupBtn');
+  click('#frontBtn');
+  expect(window.S.elements[1].x).toBe(first.x + 8);
+  const press = key => document.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: true }));
+  press('ArrowLeft');
+  expect(window.S.elements[1].x).toBe(first.x);
+  press('Backspace');
+  expect(window.S.elements).toEqual([first]);
+  click('#iconBtn');
+  click('[data-icon]');
+  expect(window.S.elements[1].font).toMatch(/Symbol/);
+  click('#delBtn');
+  expect(window.S.elements).toEqual([first]);
+});
+
+test('dragging moves and resizes the selected item, preserving line thickness and square QR codes', () => {
+  const view = $('#view');
+  const scale = (view.width - 4) / 320;
+  // Synthetic pointers have no native capture target.
+  vi.spyOn(view, 'setPointerCapture').mockImplementation(() => {});
+  function pointer(type, x, y) {
+    const event = new PointerEvent(type);
+    Object.defineProperties(event, { offsetX: { value: 2 + scale * x }, offsetY: { value: 2 + scale * y } });
+    view.dispatchEvent(event);
+  }
+  function drag(x, y, dx, dy) {
+    pointer('pointermove', x, y);
+    pointer('pointerdown', x, y);
+    pointer('pointermove', x + dx, y + dy);
+    pointer('pointerup', x + dx, y + dy);
+  }
+  click('[data-add=line]');
+  const divider = window.S.elements[0];
+  drag(225, 40, -10, 2);
+  expect(divider).toMatchObject({ x: 214, y: 8 });
+  drag(216, 92, 10, -20);
+  expect(divider).toMatchObject({ w: 2, h: 64 });
+  click('#turnBtn');
+  drag(divider.x + 64, divider.y + 2, 12, 10);
+  expect(divider).toMatchObject({ w: 76, h: 2 });
+  click('[data-add=qr]');
+  drag(94, 94, -10, -20);
+  expect(window.S.elements[1]).toMatchObject({ w: 82, h: 82 });
+  drag(300, 50, 0, 0);
+  expect(window.S.sel).toBeNull();
+});
+
+function chooseFile(selector, file) {
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  $(selector).files = transfer.files;
+  $(selector).dispatchEvent(new Event('change'));
+}
+
+test('dithering and inversion survive a JSON export and reimport with the decoded image', async () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 8;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#777';
+  ctx.fillRect(0, 0, 4, 8);
+  const icon = new File([await new Promise(resolve => canvas.toBlob(resolve))], 'icon.png', { type: 'image/png' });
+  vi.spyOn($('#fileIn'), 'click').mockImplementation(() => {});
+  vi.spyOn($('#templateFile'), 'click').mockImplementation(() => {});
+  click('[data-add=image]');
+  chooseFile('#fileIn', icon);
+  await vi.waitFor(() => expect(window.bits.some(Boolean)).toBe(true));
+  input('[data-k=threshold]', 150);
+  click('[data-k=dither]');
+  click('[data-k=invert]');
+  click('#replaceImg');
+  ctx.fillRect(0, 0, 6, 8);
+  const src = window.S.elements[0].src;
+  chooseFile('#fileIn', new File([await new Promise(resolve => canvas.toBlob(resolve))], 'replacement.png'));
+  await vi.waitFor(() => expect(window.S.elements[0].src).not.toBe(src));
+  await window.imgCache.get(window.S.elements[0].src).decode();
+  window.render();
+  const pixels = window.bits.slice();
+  const anchor = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  input('#tplName', 'Icon');
+  await $('#exportTpl').onclick();
+  expect(anchor.mock.instances[0].download).toBe('label-template.json');
+  const exported = await (await fetch(anchor.mock.instances[0].href)).blob();
+  click('#clearBtn');
+  expect(window.bits.some(Boolean)).toBe(false);
+  click('#importTpl');
+  chooseFile('#templateFile', new File([exported], 'icon.json'));
+  await vi.waitFor(() => expect($('#importTpl').disabled).toBe(false));
+  expect($('#templateStatus').textContent).toMatch(/Imported/);
+  expect(window.S.elements[0]).toMatchObject({ threshold: 150, dither: true, invert: true });
+  expect(window.bits).toEqual(pixels);
+});
+
+test('an edit during an asynchronous import is not overwritten', async () => {
+  const current = window.snapshot('Before');
+  const blob = JSON.stringify({ format: 'niimbot-labeler', version: 1, design: current });
+  chooseFile('#templateFile', new File([blob], 'test.json'));
+  click('[data-add=line]');
+  await vi.waitFor(() => expect($('#importTpl').disabled).toBe(false));
+  expect($('#templateStatus').textContent).toMatch(/design changed/);
+  expect(window.S.elements[0].type).toBe('line');
+});
+
+test('inspection reports missing, stray and oversized rows without losing earlier printer errors', () => {
+  const job = { raster: [null, Uint8Array.of(128)], cols: 200, errors: ['Bad checksum'], ended: false };
+  const { warnings } = window.inspectJob(job);
+  for (const message of ['Bad checksum', 'never arrived', 'rows long', 'print head', 'never finished', 'miss the label']) {
+    expect(warnings.join(' ')).toContain(message);
+  }
+  const wide = window.inspectJob({ ...job, cols: 192, raster: [new Uint8Array(24)] });
+  expect(wide.warnings.join(' ')).toMatch(/192 dots wide/);
+  expect(wide.warnings.join(' ')).toMatch(/blank/);
+});
+
+test('virtual printing uses selected stock, reports failures and re-enables controls', async () => {
+  preset('192:clear-14x25');
+  click('[data-add=line]');
+  const { w, h } = window.S.elements[0];
+  click('#turnBtn');
+  expect(window.S.elements[0]).toMatchObject({ w: h, h: w });
+  await window.connectVirtual();
+  $('#copies').value = '2';
+  await window.send(false);
+  expect(window.lastResult.job).toMatchObject({ copies: 2, labelType: 5 });
+  expect($('#jobInfo').textContent).toContain('transparent');
+  click('#closePreview');
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  $('#fault').value = 'lid';
+  await window.send(false);
+  expect($('#status').textContent).toContain('code 1');
+  expect($('#printBtn').disabled).toBe(false);
+  click('#virtualBtn');
+  expect($('#simBar').hidden).toBe(true);
+});
+
+test('the device path handles cancellation, connection errors and a complete print on a fake GATT server', async () => {
+  const device = virtualDevice('Test device');
+  const connectDevice = window.Printer.connect.bind(window.Printer);
+  const connect = vi.spyOn(window.Printer, 'connect');
+  connect.mockRejectedValueOnce(new DOMException('Cancelled', 'NotFoundError'));
+  await window.send(false);
+  expect($('#status').textContent).toBe('Not connected');
+  connect.mockRejectedValueOnce(new Error('Unavailable'));
+  await window.send(false);
+  expect($('#status').textContent).toBe('Unavailable');
+  connect.mockImplementationOnce(() => connectDevice(device.bluetooth));
+  await window.send(false);
+  expect(device.job.printed).toBe(1);
+  expect($('#progress').textContent).toContain('Printed 1 label');
+  window.Printer.disconnect();
+});
+
+test('a roll lookup changes nothing before confirmation and never applies mismatched data', async () => {
+  const request = vi.spyOn(window, 'fetch').mockRejectedValue(new Error('Unexpected request'));
+  const submit = async response => {
+    request.mockResolvedValueOnce(response);
+    $('#rollForm').requestSubmit();
+    await vi.waitFor(() => expect($('#rollCode').readOnly).toBe(false));
+  };
+  click('[data-roll="1001190"]');
+  expect(request).not.toHaveBeenCalled();
+  await submit(Response.json(cable));
+  expect($('#rollResult').textContent).toContain('35 mm tail');
+  expect(window.S.label).toBe('12x40');
+  click('#useRoll');
+  expect(window.S.label).toBe('cable-12.5x109');
+  click('[data-roll="1000168"]');
+  await submit(Response.json({ ...standard, data: { ...standard.data, width: 41 } }));
+  expect($('#useRoll').hidden).toBe(true);
+  expect($('#rollResult').textContent).toMatch(/No matching preset/);
+  await submit(new Response('', { status: 500 }));
+  expect($('#rollResult').textContent).toContain('500');
+  expect(window.S.label).toBe('cable-12.5x109');
+});

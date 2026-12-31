@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { test } from './labeler.mjs';
 
 // Runs in the CI browser's disposable context, never in a user's profile.
-export async function checkTemplates(page) {
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  await page.goto(new URL('./index.html', page.url()).href);
+test('templates round trip through the editor and rejected files leave it unchanged', async ({ page }) => {
+  await page.goto('./');
   const status = page.locator('#templateStatus');
   const exportFile = async () => {
     const [download] = await Promise.all([
@@ -116,6 +115,5 @@ export async function checkTemplates(page) {
     await importFile(buffer, false);
     assert.equal(await state(), before, 'Rejected import changed the editor or storage');
   }
-  assert.deepEqual(errors, []);
   console.log('PASS  ' + bad.length + ' invalid files rejected without changes');
-}
+});

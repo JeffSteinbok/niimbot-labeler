@@ -1,6 +1,6 @@
 # Development
 
-The app is plain HTML and JavaScript with no build step and no dependencies.
+The app runs as plain HTML and JavaScript modules. It needs no build step. The npm dependencies are for development only.
 
 ## Running locally
 
@@ -12,12 +12,16 @@ Web Bluetooth only exists in a secure context, so printing needs the page to com
 
 | File | Contents |
 |---|---|
-| `index.html` | The whole app: styles, markup, printer protocol, virtual printer, design canvas |
+| `index.html`, `app.js` | Markup and styles, editor, design canvas, preview and print controls |
 | `help.html` | Usage instructions, linked from the app header. Update it when a feature changes |
 | `labels.js` | Printer and label catalog |
-| `qrcode.js` | QR Code Generator for JavaScript by Kazuhiko Arase (MIT; its notice is kept in the file) |
+| `printer.js`, `virtual-printer.js` | Bluetooth transport, packet encoding and a simulated printer |
+| `template-file.js` | Versioned JSON import, validation and export |
+| `roll-lookup.js` | Optional NIIMBOT roll ID lookup and response validation |
+| `qrcode.js` | QR Code Generator for JavaScript by Kazuhiko Arase (MIT notice in the file) |
 | `check.html` | Print checks that run in the browser |
-| `.github/` | CI workflow and the script that runs `check.html` headlessly |
+| `tests/` | Vitest tests, offline roll fixtures and Playwright browser checks |
+| `.github/` | CI workflow and Dependabot settings |
 | `favicon.ico`, `assets/` | Icons |
 | `start.command` | Local server launcher |
 
@@ -39,9 +43,25 @@ The app has no handshake, model detection or battery query: the model and protoc
 
 With a server running, open `http://localhost:8765/check.html`. It drives the app against the virtual printer and checks that the cable label matches the design on both faces, that warnings and simulated failures are reported, and that the sample texts fit their boxes. It uses in-memory storage, so your saved templates are not touched.
 
-## CI
+## Automated checks
 
-`.github/workflows/ci.yml` runs `check.html` in headless Chrome on pull requests and on pushes to `main`. The `gate` job passes only if every other job did.
+Use Node.js 24. Install the locked development dependencies and the matching Chromium browser once, then run the three CI checks from the repository root.
+
+```sh
+npm ci
+npx playwright install --with-deps chromium
+npm run typecheck
+npm run coverage
+npm run e2e
+```
+
+- `npm run typecheck` checks the application JavaScript and JSDoc types with strict TypeScript and writes no output files.
+- `npm test` runs Vitest in Node and headless Chromium. `npm run coverage` runs the same tests with V8 coverage and writes `coverage/index.html`. The minimums across the application are 90% for lines, statements and functions, and 85% for branches. The vendored QR library is excluded.
+- `npm run e2e` starts a loopback server and runs Playwright in fresh Chromium contexts with Web Bluetooth disabled. It tests editing, saved designs, JSON transfers, virtual prints, simulated failures and the full `check.html` harness. No printer or live roll lookup is needed.
+
+Set `PLAYWRIGHT_BASE_URL` to a deployed app directory to run the same Playwright suite there. A deployed site can omit `check.html`, so only a 404 for that harness on the remote target skips its test. It is required locally and in CI.
+
+The CI workflow runs all three jobs on pull requests targeting `main` and on pushes to `main`. The required `gate` check passes only when all three succeed. Dependabot checks npm packages and GitHub Actions weekly.
 
 ## Label catalog
 
@@ -55,4 +75,4 @@ With a server running, open `http://localhost:8765/check.html`. It drives the ap
 
 ## Deployment
 
-GitHub Pages serves the root of `main`; merging a pull request deploys it. Keep asset paths relative, because the site lives under `/niimbot-labeler/`.
+Keep asset and module paths relative because the GitHub Pages site lives under `/niimbot-labeler/`.
