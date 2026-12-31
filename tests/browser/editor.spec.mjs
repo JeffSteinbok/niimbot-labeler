@@ -4,8 +4,10 @@ for (const [width, height, model] of [[390, 844, 'D101'], [1440, 1050, 'D11 / D1
   test(`Pantry jar prints new text beside its title and undo restores the original on ${model}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await chooseStarter(page, 'Pantry jar');
-    if (model === 'D11 / D110') await page.locator('#model').selectOption('96');
-    else await resetCalibration(page);
+    if (model === 'D11 / D110') {
+      await page.getByText('Troubleshooting', { exact: true }).click();
+      await page.locator('#model').selectOption('96');
+    } else await resetCalibration(page);
     await connectVirtual(page, model);
     const original = await page.evaluate(() => Array.from(bits));
     await page.locator('#addText').click();

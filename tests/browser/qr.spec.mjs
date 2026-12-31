@@ -60,9 +60,9 @@ for (const [model, head] of [['D101', '192'], ['D11 / D110', '96']]) {
           await page.getByRole('button', { name: '+ QR code' }).click();
           await page.locator('#props textarea').fill(payload);
         }
+        await page.getByText('Troubleshooting', { exact: true }).click();
         await page.locator('#model').selectOption(head);
         await expect(page.locator('#labelPreset')).toHaveValue(head + ':12x40');
-        await page.getByText('Troubleshooting', { exact: true }).click();
         await page.locator('#orient').selectOption(orientation);
         await connectVirtual(page, model);
         await printVirtual(page);

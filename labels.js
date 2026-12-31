@@ -16,6 +16,16 @@ export const PRINTERS = [
   { head: 96, name: 'D11 / D110', headMm: 12, maxStock: 15, protocol: 'v1' },
 ];
 
+// A name is only a hint. Require a complete model before any separated serial
+// and reject conflicting model tokens, including unsupported variants.
+/** @param {string | undefined | null} name */
+export function detectPrinterModel(name) {
+  const [model, ...serial] = (name ?? '').trim().toUpperCase()
+    .replace(/^NIIMBOT[\s_.:-]*/, '').split(/[\s_.:-]+/);
+  if (serial.some(part => !/^[A-Z0-9]+$/.test(part) || /^(?:NIIMBOT)?[DB]\d/.test(part))) return null;
+  return PRINTERS.find(p => p.name.split(' / ').includes(model)) ?? null;
+}
+
 //  id     saved in templates, so don't rename one once used
 //  h      label width across the print head, mm (the first number in "12 x 40")
 //  len    printable length along the feed, mm (the second number; excludes any tail)

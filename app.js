@@ -1,6 +1,6 @@
 // @ts-check
 import { drawMarks } from './test-pattern.js';
-import { PRINTERS, LABELS, LENGTH, HEIGHT } from './labels.js';
+import { PRINTERS, LABELS, LENGTH, HEIGHT, detectPrinterModel } from './labels.js';
 import { lookupRoll } from './roll-lookup.js';
 import { Printer, validCopies } from './printer.js';
 import { createVirtualPrinter } from './virtual-printer.js';
@@ -957,6 +957,7 @@ control('clearBtn', HTMLButtonElement).onclick = () => { S.elements = []; S.sel 
 // ============================================================================
 const presetSel = control('labelPreset', HTMLSelectElement);
 const modelSel = control('model', HTMLSelectElement);
+const modelWarn = control('modelWarn', HTMLElement);
 const lengthInput = control('labelLen', HTMLInputElement), heightInput = control('labelH', HTMLInputElement);
 const sizeWarn = control('sizeWarn', HTMLElement);
 Object.assign(lengthInput, LENGTH);
@@ -983,6 +984,11 @@ presetSel.innerHTML = PRINTERS.map(p => `<optgroup label="${p.name}">` +
 
 // Select the current label, under the current printer when that printer lists it.
 function syncPicker() {
+  const profile = printerFor(currentHead());
+  control('modelInfo', HTMLElement).textContent = `Model: ${profile.name} · prints up to ${profile.headMm} mm wide`;
+  for (const group of presetSel.querySelectorAll('optgroup')) {
+    group.disabled = Printer.connected && group.label !== profile.name;
+  }
   const { label } = stock();
   const values = [...presetSel.options].map(o => o.value);
   presetSel.value = values.find(v => v === `${currentHead()}:${label}`) ||
@@ -1013,7 +1019,9 @@ function syncSizeInputs(len = S.len, h = S.h) {
 function selectPrinter(head) {
   modelSel.value = String(head);
   loadCalibration();
-  if (!pattern) localStorage.setItem('labeler.model', String(head));
+  // A physical connection outlives the temporary roll in Test Pattern.
+  if (pattern && Printer.connected) pattern.head = +head;
+  if (!pattern || Printer.connected) localStorage.setItem('labeler.model', String(head));
   if (!localStorage.getItem('labeler.protocol')) control('protocol', HTMLSelectElement).value = printerFor(+head).protocol;
   if (sim) showConnection();
 }
@@ -1021,6 +1029,7 @@ presetSel.onchange = () => {
   if (printing) { syncPicker(); return; }
   if (presetSel.value === 'custom') { stock().label = null; buildProps(); render(); return; }
   const [head, id] = presetSel.value.split(':');
+  if (Printer.connected && +head !== currentHead()) { syncPicker(); return; }
   if (+head !== currentHead()) selectPrinter(head);
   const l = LABELS.find(l => l.id === id);
   if (!l) return;
@@ -1045,6 +1054,7 @@ lengthInput.oninput = heightInput.oninput = () => {
 };
 control('border', HTMLInputElement).onchange = () => { S.border = control('border', HTMLInputElement).checked; render(); };
 modelSel.onchange = () => {
+  modelWarn.hidden = true;
   selectPrinter(modelSel.value); syncPicker(); buildProps(); render();
 };
 control('protocol', HTMLSelectElement).onchange = () => localStorage.setItem('labeler.protocol', control('protocol', HTMLSelectElement).value);
@@ -1477,7 +1487,12 @@ Printer.onDisconnected = onDisconnected;
 function onDisconnected(printer) {
   if (printer === sim) sim = null;
   else if (printer !== Printer) return;   // a preview's throwaway printer
-  if (printer === Printer) { loadCalibration(); updatePrintRaster(); }
+  if (printer === Printer) {
+    modelWarn.hidden = true;
+    syncPicker();
+    loadCalibration();
+    updatePrintRaster();
+  }
   showConnection('Disconnected');
 }
 
@@ -1494,8 +1509,12 @@ async function toggleConnection(virtual) {
     if (virtual) sim = await newVirtualPrinter();
     else {
       await Printer.connect();
-      loadCalibration();
-      updatePrintRaster();
+      const detected = detectPrinterModel(Printer.device?.name);
+      selectPrinter(detected?.head ?? pattern?.head ?? currentHead());
+      modelWarn.hidden = !!detected;
+      if (!detected) modelWarn.textContent = `Model not recognized. Using ${printerFor(currentHead()).name}. Check Printer → Troubleshooting → Model.`;
+      syncPicker();
+      render();
     }
     showConnection();
   } catch (e) {
@@ -1558,6 +1577,7 @@ testPattern.onclick = () => {
 /** @param {boolean} preview */
 function canSend(preview) {
   if (pattern && !sizeWarn.hidden) return false;
+  if (!preview && Printer.connected && stock().h > printerFor(currentHead()).maxStock) return false;
   if (pattern && !preview && (pattern.stock.h > printerFor(currentHead()).maxStock || raster.clipped || raster.offFace)) return false;
   return !printing && offsetError.hidden && !qrPrintError && (preview || (!connecting && (sim || Printer).connected));
 }

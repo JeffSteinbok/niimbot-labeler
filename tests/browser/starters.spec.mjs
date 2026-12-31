@@ -69,6 +69,7 @@ test('Name + phone prints two lines in three copies on the D101', async ({ page 
 
 test('D11 / D110 selects the classic protocol and prints two copies', async ({ page }) => {
   await chooseStarter(page, 'Name + phone');
+  await page.getByText('Troubleshooting', { exact: true }).click();
   await page.locator('#model').selectOption('96');
   await connectVirtual(page, 'D11 / D110');
   await page.locator('#copies').fill('2');
@@ -81,9 +82,9 @@ test('D11 / D110 selects the classic protocol and prints two copies', async ({ p
 for (const orientation of ['cw', 'ccw']) {
   test('Big & bold prints a three-dot rounded border inside a blank margin, ' + orientation, async ({ page }) => {
     await chooseStarter(page, 'Big & bold');
+    await page.getByText('Troubleshooting', { exact: true }).click();
     if (orientation === 'ccw') await page.locator('#model').selectOption('96');
     else await resetCalibration(page);
-    await page.getByText('Troubleshooting', { exact: true }).click();
     await page.locator('#orient').selectOption(orientation);
     await connectVirtual(page, orientation === 'cw' ? 'D101' : 'D11 / D110');
     await printVirtual(page);
