@@ -46,8 +46,8 @@ function readRoll(value, code, barcode) {
  * @returns {Promise<Roll>}
  */
 export async function lookupRoll(oneCode, request = fetch) {
-  if (typeof oneCode !== 'string' || !/^[0-9]{7}$/.test(oneCode)) {
-    throw new Error('Enter a seven-digit NIIMBOT roll ID.');
+  if (typeof oneCode !== 'string' || !/^(?:[0-9]{5}|[0-9]{7})$/.test(oneCode)) {
+    throw new Error('Enter a five- or seven-digit NIIMBOT roll ID.');
   }
   return requestRoll(oneCode, request, false);
 }

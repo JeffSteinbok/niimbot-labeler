@@ -19,7 +19,7 @@ Web Bluetooth only exists in a secure context, so printing needs the page to com
 | `test-pattern.js` | Crosshairs, millimetre ticks and orientation arrows for each safe area |
 | `printer.js`, `virtual-printer.js` | Bluetooth transport, packet encoding and a simulated printer |
 | `template-file.js` | Versioned JSON import, validation and export |
-| `roll-lookup.js` | Optional NIIMBOT roll ID lookup and response validation |
+| `roll-detection.js`, `roll-lookup.js` | Local D101 tag parsing, preset matching and optional NIIMBOT product lookup |
 | `qrcode.js` | QR Code Generator for JavaScript by Kazuhiko Arase (MIT notice in the file) |
 | `check.html` | Print checks that run in the browser |
 | `tests/` | Vitest tests, offline roll fixtures and Playwright browser checks |
@@ -32,6 +32,8 @@ Web Bluetooth only exists in a secure context, so printing needs the page to com
 [niimbluelib](https://github.com/MultiMote/niimbluelib) (MIT) is the protocol reference.
 
 The printer is a Bluetooth LE device with one characteristic for commands and notifications. A packet is `55 55`, command, length, data, XOR checksum, `AA AA`.
+
+On D101 connection, manual detection and immediately before a real job, the app reads the tag with `0x1a [1]` and waits up to 5.5 seconds for `0x1b`. Only the product barcode and media type leave the parser. Keep tag IDs and serials out of logs, storage, requests and test fixtures. The optional online check validates the returned barcode, material ID, geometry, tail and media against a preset. The verified cable product maps to a different catalog barcode and shares the dimensions of the existing flag preset. Use synthetic bytes from `tests/roll-tag.mjs` for simulated reads.
 
 A job sets density and label type, starts the print and a page, sends the page size, sends the rows, ends the page, polls status until every copy is out, and ends the print. The two protocols differ in the start, page size and copy count commands: **v2** (B1-style, D101) puts the copy count in the 7-byte start and in the page size; **v1** (classic, D11/D110) sets it with a separate command. Each command waits for its response code; `DB` is a printer error and `00` an unsupported command.
 

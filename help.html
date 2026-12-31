@@ -246,7 +246,10 @@
 
     <section>
       <h2 id="roll">Look up a roll</h2>
-      <p>Known NIIMBOT names and IDs appear below the label list. To check a roll, open <b>Look up a roll</b> under <b>Label</b>. Enter the seven-digit roll ID or pick an example, then press <b>Look up</b> to check the name and dimensions.</p>
+      <p>The D101 checks the roll tag when you connect and again before each print. After changing rolls, press <b>Detect roll</b> under <b>Label</b>. The standard and cable rolls below are recognized offline. A fresh blank label can switch automatically. Your existing design stays at its current size until you choose <b>Use this roll</b>.</p>
+      <p>If the detected and selected rolls differ, <b>Print</b> stays disabled. You can still use <b>Print Preview</b>. Load the matching roll and detect it again, or select the detected preset and review your layout. Cable flags need the cable preset, even if a custom rectangle has the same dimensions.</p>
+      <p>For an unknown or unreadable tag, check the roll and select the correct size and material. Press <b>I checked the selected size</b> to confirm one print job. If a previous mismatch remains, retry <b>Detect roll</b>. On other printer models, choose the roll manually.</p>
+      <p>Known NIIMBOT names and IDs appear below the label list. To check a roll, open <b>Look up a roll</b> under <b>Label</b>. Enter the five- or seven-digit roll ID or pick an example, then press <b>Look up</b> to check the name and dimensions.</p>
       <dl class="stock">
         <dt><svg viewBox="0 0 54 22" aria-hidden="true"><rect x="2" y="3.5" width="50" height="15" rx="3"/></svg>Standard</dt>
         <dd><code>1000168</code> &nbsp;12 × 40 mm</dd>
@@ -360,7 +363,7 @@
 
     <section>
       <h2 id="privacy">Privacy and credits</h2>
-      <p>No account is required. Designs, settings and templates stay in your browser. Printing goes directly to the printer over Bluetooth. Only when you press <b>Look up</b> does the browser send your roll ID to <code>print.niimbot.com</code>. The request excludes printer details and design content.</p>
+      <p>No account is required. Designs, settings and templates stay in your browser. Printing goes directly to the printer over Bluetooth. Roll detection runs locally. <b>Look up</b> sends the entered roll ID to <code>print.niimbot.com</code>. For an unknown tag, <b>Send product barcode to NIIMBOT</b> sends only its public product code. The app discards the tag’s unique identifiers and serial number. Neither request includes printer details or design content.</p>
       <p>QR codes use <a href="qrcode.js">QR Code Generator for JavaScript</a> by Kazuhiko Arase (MIT). The printer protocol follows <a href="https://github.com/MultiMote/niimbluelib" target="_blank" rel="noopener">niimbluelib</a>. <a href="https://github.com/JeffSteinbok/niimbot-labeler" target="_blank" rel="noopener">Source and issues on GitHub</a>.</p>
       <div class="return"><a href="./">Back to the labeler</a><a href="#contents">Back to topics ↑</a></div>
     </section>

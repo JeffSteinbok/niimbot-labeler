@@ -10,6 +10,8 @@ A label designer that runs in your browser and prints to NIIMBOT label printers 
 
 Open **https://jeffsteinbok.github.io/niimbot-labeler/**, or run it locally by double-clicking `start.command` on a Mac.
 
+The D101 checks its roll when you connect and before printing. Use **Label → Detect roll** after a swap. A mismatch pauses printing until you load the matching roll or choose **Use this roll** and review the layout. The standard 12 × 40 mm and 12.5 × 74+35 mm cable rolls work offline. Online product lookup is optional.
+
 Under **Printer → Print Calibration**, choose **Test Pattern** to compare margins before adjusting X and Y in 0.125 mm steps. **Print Preview** works without a connection. The D101 starts at X +0.375 mm and Y −0.25 mm. The D11 / D110 starts at zero. Offsets apply to all rolls. Connect a printer to save its own adjustments in this browser.
 
 ## Tested printers
