@@ -34,11 +34,33 @@ export async function chooseStarter(page, name) {
   await page.locator('#tplList [data-s]').getByText(name, { exact: true }).click();
 }
 
+// Use the UI when comparing the raw design coordinates with a packet image.
+export async function resetCalibration(page) {
+  await page.click('#calibrationTitle');
+  await page.click('#resetCalibration');
+  await page.click('#calibrationTitle');
+}
+
+export async function expectDefaultD101Print(page) {
+  // The standard roll starts three dots to the right and two dots up.
+  expect(await page.evaluate(() => {
+    const { W, H, dots } = lastResult;
+    return W === 320 && H === 96 && dots.every((dot, i) => {
+      const x = i % W - 3, y = Math.floor(i / W) + 2;
+      return dot === (x < 0 || y >= H ? 0 : bits[y * W + x]);
+    });
+  })).toBe(true);
+}
+
 export async function connectVirtual(page, model = 'D101') {
+  const summary = page.getByText('Troubleshooting', { exact: true });
+  const wasOpen = await summary.evaluate(el => el.parentElement.open);
+  if (!wasOpen) await summary.click();
   await page.getByRole('button', { name: 'Virtual printer', exact: true }).click();
   await expect(page.locator('#status')).toHaveText('Connected: Virtual ' + model);
   await expect(page.locator('#simBar')).toBeVisible();
   await expect(page.locator('#virtualBtn')).toHaveAttribute('aria-pressed', 'true');
+  if (!wasOpen) await summary.click();
   await expect(page.locator('#connectBtn')).toBeEnabled({ enabled: await page.evaluate(() => !!navigator.bluetooth) });
 }
 

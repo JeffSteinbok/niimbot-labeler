@@ -1,10 +1,13 @@
-import { test, expect, chooseStarter, connectVirtual, printVirtual, expectPrint, downloadPrint } from './labeler.mjs';
+import { test, expect, chooseStarter, connectVirtual, printVirtual, expectPrint, downloadPrint, resetCalibration } from './labeler.mjs';
 
 for (const [width, height, model] of [[390, 844, 'D101'], [1440, 1050, 'D11 / D110']]) {
   test(`Pantry jar prints new text beside its title and undo restores the original on ${model}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await chooseStarter(page, 'Pantry jar');
-    if (model === 'D11 / D110') await page.locator('#model').selectOption('96');
+    if (model === 'D11 / D110') {
+      await page.getByText('Troubleshooting', { exact: true }).click();
+      await page.locator('#model').selectOption('96');
+    } else await resetCalibration(page);
     await connectVirtual(page, model);
     const original = await page.evaluate(() => Array.from(bits));
     await page.locator('#addText').click();
@@ -61,7 +64,7 @@ test('edit, autosave, reload, restore a named template and remove it', async ({ 
   await page.locator('#props textarea').fill('TEST LABEL');
   await page.getByRole('button', { name: 'Duplicate' }).click();
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('#props [data-k=y]')).toHaveValue('9');
+  await expect(page.locator('#props [data-k=y]')).toHaveValue('16');
   await page.keyboard.press('Delete');
   await page.getByPlaceholder('Name this design').fill('Test template');
   await page.locator('#saveTpl').click();
@@ -137,6 +140,42 @@ test('preview an edited QR code without connecting and download its label as PNG
 test.describe('with a simulated Bluetooth chooser', () => {
   test.use({ mockChooser: true });
 
+  test('Troubleshooting switches between a paired printer and the simulator by keyboard', async ({ page }) => {
+    await page.goto('./');
+    await page.evaluate(async () => {
+      const { virtualDevice } = await import('./virtual-printer.js');
+      navigator.bluetooth.requestDevice = async () => virtualDevice('Test device');
+    });
+    const connect = page.locator('header #connectBtn'), status = page.locator('#status');
+    const summary = page.getByText('Troubleshooting', { exact: true });
+    const virtual = page.locator('#virtualBtn'), banner = page.locator('#simBar');
+    await expect(virtual).toBeHidden();
+    await connect.click();
+    await expect(status).toHaveText('Connected');
+    await expect(page.locator('#printerDetails')).toContainText('Unknown model');
+    await summary.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(virtual).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(status).toHaveText('Connected: Virtual D101');
+    await expect(connect).toHaveText('Connect printer');
+    await expect(virtual).toHaveText('Disconnect virtual');
+    await summary.press('Space');
+    await expect(virtual).toBeHidden();
+    await expect(banner).toContainText('nothing is printed on paper');
+    await expect(banner).toBeVisible();
+    await expect(page.locator('#printBtn')).toHaveText('Print (virtual)');
+    await connect.click();
+    await expect(status).toHaveText('Connected');
+    await expect(banner).toBeHidden();
+    await expect(virtual).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#printBtn')).toHaveText('Print');
+    await connect.click();
+    await expect(status).toHaveText('Disconnected');
+    await expect(page.locator('#printBtn')).toBeDisabled();
+    await expect(page.locator('#previewBtn')).toBeEnabled();
+  });
+
   test('only an explicit connection enables Print, while Print Preview works offline', async ({ page }) => {
     await page.goto('./');
     const print = page.getByRole('button', { name: 'Print', exact: true });
@@ -156,6 +195,7 @@ test.describe('with a simulated Bluetooth chooser', () => {
 
     await connectVirtual(page);
     await expect(page.locator('#printBtn')).toBeEnabled();
+    await page.getByText('Troubleshooting', { exact: true }).click();
     await page.locator('#virtualBtn').click();
     await expect(print).toBeDisabled();
     await page.locator('#connectBtn').click();

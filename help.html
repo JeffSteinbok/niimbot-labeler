@@ -192,8 +192,9 @@
         <hr>
         <a href="#design">Edit a design</a>
         <a href="#types">Label types</a>
-        <a href="#templates">Templates and JSON</a>
+        <a href="#templates">Templates and settings</a>
         <a href="#print">Printing and copies</a>
+        <a href="#calibration">Print Calibration</a>
         <a href="#virtual">Virtual printer</a>
         <hr>
         <a href="#trouble">Troubleshooting</a>
@@ -219,10 +220,10 @@
       <p class="intro">Load a 12 × 40 mm roll and open the <a href="./">labeler</a>.<br>No printer handy? Use the <a href="#virtual">virtual printer</a>.</p>
       <ol role="list">
         <li>Save any work you want to keep, then choose <b>Pantry jar</b> under <b>Templates</b>.</li>
-        <li>Choose your model under <b>Printer</b>. Check that <b>Label</b> matches the roll you loaded.</li>
+        <li>Press <b>Connect printer</b> and choose your printer, or use the <a href="#virtual">virtual printer</a>. Check the model under <b>Printer</b> and make sure <b>Label</b> matches your roll.</li>
         <li>Select “Flour” and edit it in <b>Properties</b>. The second line prints today’s date.</li>
         <li>Use <b>Print Preview</b> to check the fit. Close the preview and set <b>Copies</b> to 1.</li>
-        <li>Press <b>Connect printer</b> and choose your printer, then press <b>Print</b>. To try it on screen, choose <b>Virtual printer</b> and press <b>Print (virtual)</b>.</li>
+        <li>Press <b>Print</b> for a real label or <b>Print (virtual)</b> to try it on screen.</li>
       </ol>
     </section>
 
@@ -234,18 +235,23 @@
     <section>
       <h2 id="connect">Connect a printer</h2>
       <p>Turn on the printer and close the NIIMBOT phone app if it’s connected. Press <b>Connect printer</b> and select the device in the browser. You can skip pairing in system settings.</p>
-      <p>The printer’s name appears at the top. Press <b>Disconnect</b> when you’re done.</p>
+      <p>Look for <b>Connected</b> at the top. Press <b>Disconnect</b> when you’re done.</p>
     </section>
 
     <section>
       <h2 id="choose">Printer and label size</h2>
-      <p>Set the model manually. The <b>D101</b> prints up to 24 mm wide. The <b>D11</b> and <b>D110</b> print up to 12 mm wide. Only the D101 has been tested on hardware with this labeler.</p>
-      <p>Under <b>Label</b>, pick a roll in your model’s group. Selecting another group changes the printer. For a <b>Custom size</b>, enter the <b>Height</b> across the roll (4–30 mm) and the <b>Length</b> along the feed (10–200 mm). Shaded edges won’t print.</p>
+      <p>When you connect, the labeler looks for <b>D101</b> (24 mm print width), <b>D11</b> or <b>D110</b> (shared 12 mm profile) in the Bluetooth name. This browser remembers the profile for offline use. Only the D101 has been tested on hardware with this labeler.</p>
+      <p>The details under <b>Connected</b> show the detected model and loaded roll. A cable flag shows its printable length and wrap tail separately. Check <b>Label</b> if the roll is unknown, unreadable or different from your selection.</p>
+      <p>If the name is unrecognized, a warning shows which profile is still in use. Check or change it under <b>Printer → Troubleshooting → Model</b> before printing. Connecting a recognized printer updates the model again. A manual <b>Protocol</b> choice takes precedence over the model default.</p>
+      <p>Under <b>Label</b>, pick a roll in your model’s group. Other groups are disabled while a real printer is connected. Offline or with a virtual printer, changing groups also switches the model. For a <b>Custom size</b>, enter the <b>Height</b> across the roll (4–30 mm) and the <b>Length</b> along the feed (10–200 mm). Shaded edges won’t print.</p>
     </section>
 
     <section>
       <h2 id="roll">Look up a roll</h2>
-      <p>Known NIIMBOT names and IDs appear below the label list. To check a roll, open <b>Look up a roll</b> under <b>Label</b>. Enter the seven-digit roll ID or pick an example, then press <b>Look up</b> to check the name and dimensions.</p>
+      <p>The D101 checks the roll tag when you connect and again before each print. After changing rolls, press <b>Refresh roll</b> in the <b>Connected</b> badge. The standard and cable rolls below are recognized offline. A fresh blank label can switch automatically. Your existing design stays at its current size until you choose <b>Use this roll</b>.</p>
+      <p>If the detected and selected rolls differ, <b>Print</b> stays disabled. You can still use <b>Print Preview</b>. Load the matching roll and detect it again, or select the detected preset and review your layout. Cable flags need the cable preset, even if a custom rectangle has the same dimensions.</p>
+      <p>For an unknown or unreadable tag, check the roll and select the correct size and material. Press <b>I checked the selected size</b> to confirm one print job. If a previous mismatch remains, retry <b>Refresh roll</b>. On other printer models, choose the roll manually.</p>
+      <p>Known NIIMBOT names and IDs appear below the label list. To check a roll, open <b>Look up a roll</b> under <b>Label</b>. Enter the five- or seven-digit roll ID or pick an example, then press <b>Look up</b> to check the name and dimensions.</p>
       <dl class="stock">
         <dt><svg viewBox="0 0 54 22" aria-hidden="true"><rect x="2" y="3.5" width="50" height="15" rx="3"/></svg>Standard</dt>
         <dd><code>1000168</code> &nbsp;12 × 40 mm</dd>
@@ -258,6 +264,8 @@
     <section>
       <h2 id="design">Edit a design</h2>
       <p>Add text, an image, a QR code, a line or an icon from the toolbar. Select an item to edit its <b>Properties</b>. On small screens, the label stays in view above the controls as you scroll through them.</p>
+      <p>Dashed blue guides mark the safe area. They sit 1 mm (8 dots) inside the printable rectangle on standard, transparent and custom stock, or inside each circle. Cable guides sit 0.5 mm (4 dots) inside each flag face. The guides never print or appear in the downloaded PNG.</p>
+      <p>Check <b>Border around label</b> to print a rounded, 3-dot border inside each guide. New items, <b>Auto-fit size</b> and <b>Fill label</b> leave room for it. Adding a border keeps saved positions, so check the preview for overlap. You can move items past the guides. For full manual control of text, turn off <b>Auto-fit size</b>.</p>
       <dl>
         <dt>Position</dt>
         <dd>Drag to move or pull the corner handle to resize. Nudge with the arrow keys, hold <kbd>Shift</kbd> for bigger steps or press <kbd>Delete</kbd> to remove an item.</dd>
@@ -267,7 +275,7 @@
         <dt>Images</dt>
         <dd>Adjust <b>Threshold</b> to control which pixels print black. Try <b>Dither</b> for photos.</dd>
         <dt>QR codes</dt>
-        <dd>Enter a link or text in <b>QR contents</b>. Use a short link on narrow labels.</dd>
+        <dd>Enter a link or text in <b>QR contents</b>. Keep a clear margin of four QR modules on every side. If the code won’t fit, shorten the text or use a larger label.</dd>
         <dt>Lines</dt>
         <dd>New lines start vertical. Press <b>Turn 90°</b> once to make the line horizontal. The shorter side sets its thickness.</dd>
       </dl>
@@ -277,7 +285,7 @@
       <h2 id="types">Label types</h2>
       <dl>
         <dt>Rectangle</dt>
-        <dd>Use the whole white area. Try <b>Name + phone</b> for two lines or <b>Appliance info</b> for two columns.</dd>
+        <dd>Keep important details inside the blue guides. Try <b>Name + phone</b> for two lines or <b>Appliance info</b> for two columns.</dd>
         <dt>Cable flag</dt>
         <dd>Fold the two faces together at the red line and wrap the tail around the cable. Keep <b>Same on both faces</b> checked to repeat the design. Uncheck it to edit each side separately.</dd>
         <dt>Round</dt>
@@ -288,13 +296,16 @@
     </section>
 
     <section>
-      <h2 id="templates">Templates and JSON</h2>
+      <h2 id="templates">Templates and settings</h2>
       <p>Under <b>Templates</b>, name your design and press <b>Save</b>. Reusing a name replaces that template. Select a template to load it or use × to delete it. This browser restores your last draft. Clearing site data removes both the draft and saved templates.</p>
+      <p>Open <b>Menu</b> in the top right for file actions and Help. To import or export, finish any print and exit Test Pattern first.</p>
       <dl>
-        <dt>Export JSON</dt>
-        <dd>Open the design, optionally enter a name and download <code>label-template.json</code>. Check the text, QR contents and images before sharing. Printer and connection settings stay on your device.</dd>
-        <dt>Import JSON</dt>
+        <dt>Export Settings</dt>
+        <dd>Download the current design as <code>label-template.json</code>. It includes the design name, label size and layout, text, QR contents, images and any nonzero print offsets. Check the file before sharing. Other saved templates, printer details and Bluetooth pairings stay on your device.</dd>
+        <dt>Import Settings</dt>
         <dd>Save your work first. A valid file replaces the autosaved draft. Your saved templates stay intact until you press <b>Save</b>. Use a new name for a separate copy and check the preview because fonts may differ.</dd>
+        <dt>Print offsets</dt>
+        <dd>When both offsets are zero, the file omits calibration and importing it leaves your offsets unchanged. For files with offsets, check <b>Replace calibration</b> only if you want those offsets for every label on the printer or profile shown. Cancel or press Escape to leave both your draft and calibration unchanged.</dd>
         <dt>File limits</dt>
         <dd>Use a version 1 file from this labeler, up to 2 MiB and 100 elements. Remove or shrink large images before exporting. Invalid files leave your work unchanged.</dd>
       </dl>
@@ -307,10 +318,21 @@
     </section>
 
     <section>
+      <h2 id="calibration">Print Calibration</h2>
+      <p>Choose <b>Printer → Print Calibration → Test Pattern</b> to try a roll without changing your design. Check <b>Print Preview</b>, then press <b>Print</b> for one copy. Hold the arrow upright. The outline follows the safe area on each face, with ticks 1 mm apart.</p>
+      <p>Compare the left and right gaps between the outline and the label edge, then compare the top and bottom gaps. Move the print toward the wider gap by half the difference. <b>Back to design</b> restores the original label and copy count. A real printer connected during the test keeps its model.</p>
+      <p>If the print sits 1 mm too far left and 0.5 mm too low, add <b>1</b> to X and subtract <b>0.5</b> from Y.</p>
+      <p>Positive X moves right and positive Y moves down as you read the label upright, even with the orientation flipped. Use the up and down arrow keys to adjust one dot (0.125 mm) at a time, up to 5 mm in either direction.</p>
+      <p>Check <b>Print Preview</b> for clipping. The entire print moves, including borders and both cable faces. The editor shows offsets on the test pattern and keeps your design in place. Reduce the offset if ink falls off the label. A QR code must keep its four-module clear margin before you can preview or print.</p>
+      <p>Offsets apply to all label sizes. The D101 profile starts at <b>X +0.375 mm</b> and <b>Y −0.25 mm</b>. The D11 / D110 profile starts at zero. Offline and virtual prints use the selected model’s profile.</p>
+      <p>Connect a printer before adjusting it individually. This browser uses its model profile until you save offsets for that printer. <b>Reset to zero</b> saves zero for both offsets on the printer or profile shown.</p>
+    </section>
+
+    <section>
       <h2 id="virtual">Virtual printer</h2>
-      <p>Choose <b>Virtual printer</b> to disconnect any real printer and simulate the selected model. While the striped bar is visible, <b>Print (virtual)</b> sends jobs to the screen only.</p>
+      <p>Choose <b>Printer → Troubleshooting → Virtual printer</b> to disconnect any real printer and simulate the selected model. The striped bar and <b>Print (virtual)</b> indicate that jobs go to the screen only.</p>
       <p>Check the enlarged image and clipping warnings, or choose <b>Download PNG</b>. To calibrate <b>Actual size</b>, adjust the slider until the bar measures 5 cm on your screen.</p>
-      <p>Use <b>Simulate</b> to test a disconnect, printer errors, slow or missing replies, or a dropped row packet. Press <b>Disconnect virtual</b> to leave.</p>
+      <p>Use <b>Simulate</b> to test a disconnect, printer errors, slow or missing replies, or a dropped row packet. Under <b>Troubleshooting</b>, press <b>Disconnect virtual</b> to leave. To switch directly to a real printer, press <b>Connect printer</b> in the header.</p>
     </section>
 
     <section>
@@ -344,7 +366,7 @@
 
     <section>
       <h2 id="privacy">Privacy and credits</h2>
-      <p>No account is required. Designs, settings and templates stay in your browser. Printing goes directly to the printer over Bluetooth. Only when you press <b>Look up</b> does the browser send your roll ID to <code>print.niimbot.com</code>. The request excludes printer details and design content.</p>
+      <p>No account is required. Designs, settings and templates stay in your browser. Printing goes directly to the printer over Bluetooth. Roll detection runs locally. <b>Look up</b> sends the entered roll ID to <code>print.niimbot.com</code>. For an unknown tag, <b>Send product barcode to NIIMBOT</b> sends only its public product code. The app discards the tag’s unique identifiers and serial number. Neither request includes printer details or design content.</p>
       <p>QR codes use <a href="qrcode.js">QR Code Generator for JavaScript</a> by Kazuhiko Arase (MIT). The printer protocol follows <a href="https://github.com/MultiMote/niimbluelib" target="_blank" rel="noopener">niimbluelib</a>. <a href="https://github.com/JeffSteinbok/niimbot-labeler" target="_blank" rel="noopener">Source and issues on GitHub</a>.</p>
       <div class="return"><a href="./">Back to the labeler</a><a href="#contents">Back to topics ↑</a></div>
     </section>

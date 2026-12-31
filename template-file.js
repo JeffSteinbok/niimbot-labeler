@@ -1,7 +1,8 @@
 // @ts-check
 import { LENGTH, HEIGHT } from './labels.js';
+import { parseCalibration } from './calibration.js';
 
-// Version 1 contains one design in the same units as the editor. No device or UI state.
+// Version 1 contains one design and optional print offsets. No device or UI state.
 /** @typedef {{labels: {id: string, len: number, h: number}[], fonts: string[]}} Catalog */
 /** @typedef {Record<string, unknown>} Fields */
 
@@ -142,7 +143,9 @@ export async function readTemplate(file, catalog) {
   const root = object(parsed, 'File');
   if (root.format !== FORMAT) throw Error('Choose a NIIMBOT Labeler template.');
   if (root.version !== VERSION) throw Error('Unsupported template version. This labeler reads version 1.');
-  exact(root, ['format', 'version', 'design'], 'File');
+  const hasCalibration = Object.hasOwn(root, 'calibration');
+  exact(root, ['format', 'version', 'design', ...(hasCalibration ? ['calibration'] : [])], 'File');
+  const calibration = hasCalibration ? parseCalibration(root.calibration) : undefined;
   const d = object(root.design, 'Design');
   exact(d, ['name', 'label', 'len', 'h', 'border', 'mirror', 'elements'], 'Design');
   const name = text(d.name, 120, 'Template name');
@@ -168,13 +171,13 @@ export async function readTemplate(file, catalog) {
       if (!images.has(e.src)) images.set(e.src, await decodePNG(e.src, 'Element ' + (i + 1)));
     }
   }
-  return { design: { name, label: label?.id ?? null, len, h, border, mirror, elements }, images };
+  return { design: { name, label: label?.id ?? null, len, h, border, mirror, elements }, images, calibration };
 }
 
 /** Export only files that this editor can import again.
- * @param {unknown} design @param {Catalog} catalog */
-export async function writeTemplate(design, catalog) {
-  const file = new Blob([JSON.stringify({ format: FORMAT, version: VERSION, design })], { type: 'application/json' });
+ * @param {unknown} design @param {Catalog} catalog @param {import('./calibration.js').Calibration} [calibration] */
+export async function writeTemplate(design, catalog, calibration) {
+  const file = new Blob([JSON.stringify({ format: FORMAT, version: VERSION, design, calibration })], { type: 'application/json' });
   await readTemplate(file, catalog);
   return file;
 }

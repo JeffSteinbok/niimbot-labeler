@@ -8,7 +8,7 @@ const CHAR    = 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f';
 
 /**
  * @typedef {{cmd: number, data: number[]}} ResponsePacket
- * @typedef {{accept: (message: ResponsePacket) => boolean, resolve: (message: ResponsePacket) => void}} Waiter
+ * @typedef {{accept: (message: ResponsePacket) => boolean, resolve: (message: ResponsePacket) => void, reject: (error: Error) => void}} Waiter
  * @typedef {{rows: Uint8Array[], width: number, head: number}} Bitmap
  * @typedef {{density: number, copies: number, protocol: string, labelType: number}} PrintOptions
  * @typedef {(fraction: number) => void} Progress
@@ -20,7 +20,7 @@ const CHAR    = 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f';
  * }} Characteristic
  * @typedef {{getCharacteristic(id: string): Promise<Characteristic>}} Service
  * @typedef {{connected: boolean, connect(): Promise<{getPrimaryService(id: string): Promise<Service>}>, disconnect(): void}} Gatt
- * @typedef {EventTarget & {name?: string, gatt: Gatt}} Device
+ * @typedef {EventTarget & {id?: string, name?: string, gatt: Gatt}} Device
  * @typedef {{requestDevice(options: {filters: ({services: string[]} | {namePrefix: string})[],
  *   optionalServices: string[]}): Promise<Device>}} BluetoothAdapter
  */
@@ -48,7 +48,7 @@ export class PrinterConnection {
   async connect(bluetooth = navigator.bluetooth) {
     if (!bluetooth) throw new Error('Web Bluetooth is unavailable.');
     const device = await bluetooth.requestDevice({
-      filters: [{ services: [SERVICE] }, { namePrefix: 'D1' }, { namePrefix: 'B' }],
+      filters: [{ services: [SERVICE] }, ...['D1', 'd1', 'B', 'NIIMBOT', 'Niimbot', 'niimbot'].map(namePrefix => ({ namePrefix }))],
       optionalServices: [SERVICE],
     });
     // A GATT link alone is not ready to print until it can receive replies.
@@ -66,14 +66,17 @@ export class PrinterConnection {
     this.device = device;
     this.char = characteristic;
     const receive = () => {
+      if (this.char !== characteristic) return;
       const value = characteristic.value;
       if (value) this.onData(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
     };
     characteristic.addEventListener('characteristicvaluechanged', receive);
     device.addEventListener('gattserverdisconnected', () => {
       characteristic.removeEventListener('characteristicvaluechanged', receive);
-      if (this.device !== device) return;
+      if (this.device !== device || this.char !== characteristic) return;
       this.char = null;
+      this.rx.length = 0;
+      for (const waiter of this.waiters.splice(0)) waiter.reject(new Error('GATT Server is disconnected.'));
       this.onDisconnected?.(this);
     }, { once: true });
     return device.name || 'Printer';
@@ -102,6 +105,7 @@ export class PrinterConnection {
       const len = this.rx[3], total = len + 7;
       if (this.rx.length < total) return;
       const pkt = this.rx.splice(0, total);
+      if (pkt.at(-1) !== 0xaa || pkt.at(-2) !== 0xaa || pkt.slice(2, -2).reduce((a, b) => a ^ b)) continue;
       const msg = { cmd: pkt[2], data: pkt.slice(4, 4 + len) };
       const i = this.waiters.findIndex(w => w.accept(msg));
       if (i >= 0) this.waiters.splice(i, 1)[0].resolve(msg);
@@ -110,30 +114,39 @@ export class PrinterConnection {
 
   /** @param {Uint8Array} bytes */
   async write(bytes) {
-    if (!this.char) throw new Error('GATT Server is disconnected.');
+    const char = this.char;
+    if (!char) throw new Error('GATT Server is disconnected.');
     try {
-      if (this.char.properties.writeWithoutResponse) await this.char.writeValueWithoutResponse(bytes);
-      else await this.char.writeValueWithResponse(bytes);
+      if (char.properties.writeWithoutResponse) await char.writeValueWithoutResponse(bytes);
+      else await char.writeValueWithResponse(bytes);
     } catch (e) {
-      await this.char.writeValueWithResponse(bytes);
+      if (this.char !== char) throw e;
+      await char.writeValueWithResponse(bytes);
     }
   }
 
   // Send a command and wait for the matching response code.
   /** @param {number} cmd @param {number[]} data @param {number} respCmd @param {number} [timeout] */
   async tx(cmd, data, respCmd, timeout = 2000) {
+    /** @type {Waiter | undefined} */
+    let waiter;
+    /** @type {number | undefined} */
+    let timer;
     /** @type {Promise<ResponsePacket>} */
     const p = new Promise((resolve, reject) => {
-      /** @type {Waiter} */
-      const w = { accept: m => m.cmd === respCmd || m.cmd === 0xDB || m.cmd === 0x00, resolve };
-      this.waiters.push(w);
-      setTimeout(() => {
-        const i = this.waiters.indexOf(w);
-        if (i >= 0) { this.waiters.splice(i, 1); reject(new Error(`Printer did not answer command 0x${cmd.toString(16)}`)); }
-      }, timeout);
+      waiter = { accept: m => m.cmd === respCmd || m.cmd === 0xDB || m.cmd === 0x00, resolve, reject };
+      this.waiters.push(waiter);
+      timer = setTimeout(() => reject(new Error(`Printer did not answer command 0x${cmd.toString(16)}`)), timeout);
     });
-    await this.write(this.packet(cmd, data));
-    const msg = await p;
+    let msg;
+    try {
+      [msg] = await Promise.all([p, this.write(this.packet(cmd, data))]);
+    } finally {
+      clearTimeout(timer);
+      const i = waiter ? this.waiters.indexOf(waiter) : -1;
+      if (i >= 0) this.waiters.splice(i, 1);
+      if (respCmd === 27) this.rx.length = 0;
+    }
     if (msg.cmd === 0xDB) throw new Error(`Printer reported an error (code ${msg.data[0]}). Is the cover closed and the label roll inserted?`);
     if (msg.cmd === 0x00) throw new Error(`Printer doesn't support command 0x${cmd.toString(16)}. Try the other protocol under Troubleshooting.`);
     return msg;

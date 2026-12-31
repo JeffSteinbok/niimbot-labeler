@@ -1,0 +1,52 @@
+import { test, expect } from './labeler.mjs';
+import { rollTag } from '../roll-tag.mjs';
+
+test.use({ mockChooser: true });
+
+test('D101 swaps in both directions stop before any job packets, with preview and manual recovery', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => { if (request.method() === 'POST') requests.push(request.url()); });
+  await page.goto('./');
+  const load = code => page.evaluate(tag => { window.fake.rollTag = tag; }, rollTag(code));
+  await page.evaluate(async () => {
+    const { virtualDevice } = await import('./virtual-printer.js');
+    window.fake = virtualDevice('D101');
+    navigator.bluetooth.requestDevice = async () => window.fake;
+    window.commands = [];
+    const write = Printer.write.bind(Printer);
+    Printer.write = bytes => { window.commands.push(bytes[2]); return write(bytes); };
+  });
+  await load('01222281');
+  await page.click('#connectBtn');
+  const print = page.locator('#printBtn'), status = page.locator('#detectedRoll');
+  await expect(status).toContainText('Detected 12 × 40 mm');
+  await expect(print).toBeEnabled();
+  const original = await page.evaluate(() => JSON.stringify(S));
+  await load('6972842743787');
+  await print.click();
+  await expect(status).toContainText(/Detected 12\.5 × 74 mm \+ 35 mm tail.*Selected 12 × 40 mm/);
+  await expect(print).toBeDisabled();
+  expect(await page.evaluate(() => JSON.stringify(S))).toBe(original);
+  await page.evaluate(() => window.send(false));
+  await page.click('#previewBtn');
+  await expect(page.locator('#preview')).toBeVisible();
+  await page.click('#closePreview');
+  expect(await page.evaluate(() => window.commands)).toEqual([26, 26]);
+  await page.click('#useDetectedRoll');
+  await expect(page.locator('#labelPreset')).toHaveValue('192:cable-12.5x109');
+  await expect(print).toBeEnabled();
+  await load('083024188');
+  await page.click('#detectRoll');
+  await expect(print).toBeEnabled();
+  await load('01222281');
+  await print.click();
+  await expect(status).toContainText(/Detected 12 × 40 mm.*Selected 12\.5 × 74 mm \+ 35 mm tail/);
+  await expect(print).toBeDisabled();
+  expect(await page.evaluate(() => window.commands)).toEqual([26, 26, 26, 26]);
+  await page.selectOption('#labelPreset', '192:12x40');
+  await expect(print).toBeEnabled();
+  await print.click();
+  await expect(page.locator('#progress')).toContainText('Printed 1 label');
+  expect(await page.evaluate(() => window.commands.slice(4, 6))).toEqual([26, 0x21]);
+  expect(requests).toEqual([]);
+});

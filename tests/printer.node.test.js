@@ -187,3 +187,23 @@ test('the virtual receiver diagnoses invalid framing, geometry and dot counts', 
   ]);
   p.disconnect();
 });
+
+test('timed out, disconnected and failed tag reads leave no waiter or partial private reply', async () => {
+  const p = await finish(createVirtualPrinter('D101'));
+  p.virtual.fault = 'noreply';
+  const read = () => p.tx(26, [1], 27, 5500);
+  const pending = read();
+  const corrupt = p.packet(27, [0]);
+  corrupt[5] ^= 1;
+  p.onData(corrupt);
+  p.onData(p.packet(27, [1, 2, 3]).slice(0, 6));
+  await expect(finish(pending)).rejects.toThrow(/did not answer/);
+  expect(p.waiters).toEqual([]);
+  expect(p.rx).toEqual([]);
+  const aborted = read();
+  p.disconnect();
+  await expect(aborted).rejects.toThrow(/disconnected/);
+  await expect(read()).rejects.toThrow(/disconnected/);
+  expect(p.waiters).toEqual([]);
+  expect(vi.getTimerCount()).toBe(0);
+});

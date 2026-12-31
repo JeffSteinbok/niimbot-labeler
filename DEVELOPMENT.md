@@ -15,9 +15,11 @@ Web Bluetooth only exists in a secure context, so printing needs the page to com
 | `index.html`, `app.js` | Markup and styles, editor, design canvas, preview and print controls |
 | `help.html` | Usage instructions, linked from the app header. Update it when a feature changes |
 | `labels.js` | Printer and label catalog |
+| `calibration.js` | Offset validation, printer and profile keys, dot translation and face checks |
+| `test-pattern.js` | Crosshairs, millimetre ticks and orientation arrows for each safe area |
 | `printer.js`, `virtual-printer.js` | Bluetooth transport, packet encoding and a simulated printer |
 | `template-file.js` | Versioned JSON import, validation and export |
-| `roll-lookup.js` | Optional NIIMBOT roll ID lookup and response validation |
+| `roll-detection.js`, `roll-lookup.js` | Local D101 tag parsing, preset matching and optional NIIMBOT product lookup |
 | `qrcode.js` | QR Code Generator for JavaScript by Kazuhiko Arase (MIT notice in the file) |
 | `check.html` | Print checks that run in the browser |
 | `tests/` | Vitest tests, offline roll fixtures and Playwright browser checks |
@@ -31,11 +33,21 @@ Web Bluetooth only exists in a secure context, so printing needs the page to com
 
 The printer is a Bluetooth LE device with one characteristic for commands and notifications. A packet is `55 55`, command, length, data, XOR checksum, `AA AA`.
 
+On D101 connection, manual detection and immediately before a real job, the app reads the tag with `0x1a [1]` and waits up to 5.5 seconds for `0x1b`. Only the product barcode and media type leave the parser. Keep tag IDs and serials out of logs, storage, requests and test fixtures. The optional online check validates the returned barcode, material ID, geometry, tail and media against a preset. The verified cable product maps to a different catalog barcode and shares the dimensions of the existing flag preset. Use synthetic bytes from `tests/roll-tag.mjs` for simulated reads.
+
 A job sets density and label type, starts the print and a page, sends the page size, sends the rows, ends the page, polls status until every copy is out, and ends the print. The two protocols differ in the start, page size and copy count commands: **v2** (B1-style, D101) puts the copy count in the 7-byte start and in the page size; **v1** (classic, D11/D110) sets it with a separate command. Each command waits for its response code; `DB` is a printer error and `00` an unsupported command.
 
-The design is drawn lengthwise, so `printBitmap()` rotates it a quarter turn to run along the feed (clockwise or counter-clockwise, under Troubleshooting). Only the label's width is sent, in whole bytes and centred, not the whole head. Rows are packed one bit per dot, identical neighbouring rows share a packet (`84` for blank, `85` otherwise), and writes are paced 10 ms apart because they are unacknowledged and faster sending can lose rows.
+The editor keeps the original lengthwise bitmap. Print Calibration translates the complete binary raster once, including borders and mirrored faces, before `printBitmap()` rotates it a quarter turn to run along the feed (clockwise or counter-clockwise, under Troubleshooting). Positive X and Y move right and down in upright coordinates. Dots outside the printable rectangle are counted and discarded. QR checks use the translated dots and quiet zones. Print Preview and the native PNG come from the received rows.
 
-The app has no handshake, model detection or battery query: the model and protocol are the ones picked in the page.
+Test Pattern uses temporary stock settings and draws a one-dot border and marks in each safe region before calibration. Its editor view displays the translated dots. A test job always requests one copy. Preview remains available to diagnose clipping and incompatible stock before printing.
+
+Only the label's width is sent, in whole bytes and centred, not the whole head. Rows are packed one bit per dot, identical neighbouring rows share a packet (`84` for blank, `85` otherwise), and writes are paced 10 ms apart because they are unacknowledged and faster sending can lose rows.
+
+Calibration applies across stocks. Offline and virtual printing use `labeler.calibration.profile.<head>` in local storage. An identified Bluetooth printer inherits that profile until a change is saved using its opaque Web Bluetooth ID in a separate local storage key. Leave legacy stock keys untouched. Keep identifiers out of templates, logs and print data.
+
+The editor omits zero calibration from version 1 JSON. Otherwise it adds a top-level `"calibration": {"xMm": 0.125, "yMm": -0.25}` alongside `design`. Both values must be numbers from −5 to 5 in whole dots (8 dots/mm). Extra fields are rejected. Import requires explicit consent to replace the current printer or profile’s offsets. Older files keep local calibration.
+
+After Bluetooth notifications start, `detectPrinterModel` matches a complete D101, D11 or D110 name token, optionally prefixed by NIIMBOT and followed by a separated serial. D11 and D110 share the 96-dot profile. Only the profile width is saved in `labeler.model`. Unknown names retain the current profile with a warning. A manual protocol override survives model changes. Virtual printers and previews skip detection. There is no model handshake or battery query.
 
 ## Virtual printer and checks
 
