@@ -3,101 +3,382 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Labeler help</title>
+<title>NIIMBOT Labeler Help</title>
+<meta name="description" content="Learn how to design labels, connect your printer over Bluetooth and troubleshoot printing in NIIMBOT Labeler.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="NIIMBOT Labeler Help">
+<meta property="og:description" content="Learn how to design labels, connect your printer over Bluetooth and troubleshoot printing in NIIMBOT Labeler.">
+<meta property="og:url" content="https://jeffsteinbok.github.io/niimbot-labeler/help.html">
+<meta property="og:image" content="https://jeffsteinbok.github.io/niimbot-labeler/assets/social-preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="NIIMBOT Labeler — Design and print labels in your browser. A blue printer prints a POWER label.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="NIIMBOT Labeler Help">
+<meta name="twitter:description" content="Learn how to design labels, connect your printer over Bluetooth and troubleshoot printing in NIIMBOT Labeler.">
+<meta name="twitter:image" content="https://jeffsteinbok.github.io/niimbot-labeler/assets/social-preview.png">
+<meta name="twitter:image:alt" content="NIIMBOT Labeler — Design and print labels in your browser. A blue printer prints a POWER label.">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32">
 <link rel="icon" type="image/png" sizes="150x150" href="assets/js-logo.png">
 <link rel="apple-touch-icon" href="assets/js-logo.png">
 <style>
   :root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: #1c1c1a; background: #f4f4f1; }
-  body { margin: 0; line-height: 1.55; font-size: 15px; }
-  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #e2e2dc; }
-  h1 { font-size: 17px; margin: 0; flex: 1; }
-  main { max-width: 720px; margin: 0 auto; padding: 8px 20px 32px; }
-  h2 { font-size: 18px; margin: 28px 0 8px; }
-  h3 { font-size: 15px; margin: 18px 0 4px; }
+  body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; line-height: 1.55; font-size: 15px; }
+  header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #e2e2dc; }
+  header h1 { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+  /* Frame the wordmark inside the supplied image's uneven white margins. */
+  header h1 img { width: 94px; height: 39px; object-fit: cover; object-position: 10% center; margin: -10px 0 -6px; }
   a { color: #2f5bea; }
-  nav ul { columns: 2; padding-left: 18px; }
+  main {
+    --red: #af2824;
+    --rule: #e5e5e2;
+    flex: 1;
+    overflow: auto;
+    scroll-padding-block: 24px;
+    background: #fff;
+    color: #41413e;
+    container-type: size;
+  }
+  main:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+  main :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+  main .guide {
+    display: grid;
+    grid-template-columns: 208px minmax(0, 1fr);
+    gap: clamp(36px, 6vw, 88px);
+    max-width: 980px;
+    margin: auto;
+    padding: 40px 32px;
+    overflow-wrap: anywhere;
+  }
+  main a { color: var(--red); text-underline-offset: 3px; }
+  main a:hover { text-decoration-thickness: 2px; }
+  main nav {
+    align-self: start;
+    position: sticky;
+    top: 32px;
+    max-height: calc(100cqh - 48px);
+    overflow: auto;
+    padding: 6px;
+    margin: -6px;
+    scroll-padding-block: 6px;
+  }
+  main nav summary { display: none; }
+  main nav h2 {
+    margin: 6px 12px 12px;
+    color: #666660;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+  }
+  main nav a {
+    display: block;
+    border-left: 3px solid transparent;
+    border-radius: 0 6px 6px 0;
+    padding: 7px 10px;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    color: inherit;
+  }
+  main nav a:hover { background: #f5f5f3; }
+  main nav a[aria-current] {
+    background: #fff1ef;
+    border-color: #ff5149;
+    color: var(--red);
+    font-weight: 650;
+  }
+  main nav hr { margin: 12px; border: 0; border-top: 1px solid var(--rule); }
+
+  main section + section { border-top: 1px solid var(--rule); margin-top: 28px; padding-top: 24px; }
+  main article h2 { color: #1c1c1a; font-size: 22px; letter-spacing: -.025em; line-height: 1.25; margin: 0 0 12px; }
+  main p { margin: 10px 0 0; }
+  main p, main li, main dd { text-wrap: pretty; }
+  main b, main dt, main summary { color: #21211f; font-weight: 620; }
+  main code, main kbd { font-size: .9em; padding: 1px 4px; border-radius: 4px; background: #f3f3f0; }
+  main #first { font-size: clamp(27px, 3vw, 34px); letter-spacing: -.035em; }
+  main .sample { float: right; width: 31%; margin: 0 0 12px 16px; }
+  main .intro { color: #595955; font-size: 16px; }
+  main ol { clear: both; padding: 0; margin: 24px 0 0; list-style: none; }
+  main li { position: relative; padding: 0 0 16px 40px; }
+  main li:last-child { padding-bottom: 0; }
+  main li::before {
+    content: counter(list-item);
+    position: absolute;
+    left: 0;
+    top: -1px;
+    width: 26px;
+    line-height: 26px;
+    border-radius: 50%;
+    text-align: center;
+    background: #ffeae7;
+    color: var(--red);
+    font-size: 14px;
+    font-weight: 650;
+  }
+  main dl { display: grid; grid-template-columns: 116px 1fr; gap: 12px 18px; margin: 14px 0 0; }
+  main dd { margin: 0; }
+  main .stock dt { display: flex; gap: 10px; align-items: center; }
+  main .stock svg { width: 50px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+  main .stock { grid-template-columns: 160px 1fr; }
+  main details + details { border-top: 1px solid var(--rule); }
+  main summary {
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 13px 4px 13px 0;
+    list-style: none;
+  }
+  main summary::-webkit-details-marker { display: none; }
+  main summary::after {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    color: var(--red);
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  main details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+  main summary:hover, main details[open] > summary { color: var(--red); }
+  main details p { margin: -4px 24px 14px 0; }
+  main .return { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; margin-top: 24px; }
+  @container (max-height: 590px) {
+    main nav { top: 12px; max-height: calc(100cqh - 36px); }
+    main nav a { padding-block: 5px; }
+    main nav hr { margin-block: 6px; }
+  }
+  @media (max-width: 800px) {
+    main .guide { display: block; max-width: 660px; padding: 0 20px 28px; }
+    main nav { position: static; max-height: none; margin-bottom: 18px; }
+    main nav details { border-bottom: 1px solid var(--rule); }
+    main nav summary { display: flex; }
+    main nav summary:focus-visible { outline-offset: -2px; }
+    main nav h2, main nav hr { display: none; }
+    main nav .topics { display: grid; grid-template-columns: repeat(2, 1fr); padding: 0 0 12px; }
+    main nav a { display: flex; align-items: center; padding: 8px; min-height: 26px; }
+  }
+  @media (max-width: 580px) {
+    main .sample { display: none; }
+    main .intro { font-size: 15px; }
+    main li { padding-left: 36px; }
+    main dl, main .stock { display: block; }
+    main dt { margin: 16px 0 4px; }
+    main .stock svg { width: 42px; }
+  }
+  footer .credit { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 500; color: #1c1c1a; }
   footer { padding: 8px 20px; text-align: center; font-size: 11px; color: #6d6d68; background: #fff; border-top: 1px solid #e2e2dc; }
 </style>
 </head>
 <body>
-<header><h1>Labeler help</h1><a href="./">Back to the labeler</a></header>
-<main>
-<nav aria-label="Contents"><ul>
-  <li><a href="#browser">Browser requirements</a></li>
-  <li><a href="#connect">Connecting</a></li>
-  <li><a href="#choose">Printer and label type</a></li>
-  <li><a href="#design">Designing</a></li>
-  <li><a href="#types">Each label type</a></li>
-  <li><a href="#templates">Templates</a></li>
-  <li><a href="#print">Printing and copies</a></li>
-  <li><a href="#virtual">Virtual printer</a></li>
-  <li><a href="#trouble">Troubleshooting</a></li>
-  <li><a href="#privacy">Privacy and credits</a></li>
-</ul></nav>
+<header>
+  <h1><img src="assets/niimbot.png" alt="NIIMBOT"> Labeler Help</h1>
+  <a href="./">Back to the labeler</a>
+</header>
+<main tabindex="0" aria-label="Labeler help">
+<div class="guide" id="contents">
+  <nav aria-label="Help topics">
+    <details open>
+      <summary>Jump to a topic</summary>
+      <div class="topics">
+        <h2>On this page</h2>
+        <a href="#first">Your first label</a>
+        <a href="#browser">Browser support</a>
+        <a href="#connect">Connect a printer</a>
+        <a href="#choose">Printer and label size</a>
+        <a href="#roll">Look up a roll</a>
+        <hr>
+        <a href="#design">Edit a design</a>
+        <a href="#types">Label types</a>
+        <a href="#templates">Templates and JSON</a>
+        <a href="#print">Printing and copies</a>
+        <a href="#virtual">Virtual printer</a>
+        <hr>
+        <a href="#trouble">Troubleshooting</a>
+        <a href="#privacy">Privacy and credits</a>
+      </div>
+    </details>
+  </nav>
 
-<h2 id="browser">Browser requirements</h2>
-<p>Printing uses Web Bluetooth, so use Google Chrome or Microsoft Edge on a computer or Android. Safari, and every browser on iPhone and iPad, can't print. You can still design labels there. The page must come from <code>https://</code> or <code>localhost</code>.</p>
+  <article>
+    <section>
+      <svg class="sample" viewBox="0 0 210 78" aria-hidden="true">
+        <path d="M1 17V7h60m45 0h55v10m4 5h20v12m0 28v9h-20" fill="none" stroke="#db7770"/>
+        <g fill="#af2824" font-size="11" text-anchor="middle" font-weight="550">
+          <text x="83" y="11">40 mm</text><text x="185" y="51">12 mm</text>
+        </g>
+        <rect x="1" y="22" width="160" height="49" rx="7" fill="white" stroke="#aaa9a3"/>
+        <g fill="#1c1c1a" text-anchor="middle">
+          <text x="81" y="51" font-size="30" font-weight="800">Flour</text>
+          <text x="81" y="65" font-size="12">Jan 8, 2026</text>
+        </g>
+      </svg>
+      <h2 id="first">Print your first label</h2>
+      <p class="intro">Load a 12 × 40 mm roll and open the <a href="./">labeler</a>.<br>No printer handy? Use the <a href="#virtual">virtual printer</a>.</p>
+      <ol role="list">
+        <li>Save any work you want to keep, then choose <b>Pantry jar</b> under <b>Templates</b>.</li>
+        <li>Choose your model under <b>Printer</b>. Check that <b>Label</b> matches the roll you loaded.</li>
+        <li>Select “Flour” and edit it in <b>Properties</b>. The second line prints today’s date.</li>
+        <li>Use <b>Preview print</b> to check the fit. Close the preview, set <b>Copies</b> to 1 and press <b>Print</b> or <b>Print (virtual)</b>. Choose your printer if the browser asks.</li>
+      </ol>
+    </section>
 
-<h2 id="connect">Connecting the printer</h2>
-<ol>
-  <li>Turn the printer on. If the NIIMBOT phone app is connected to it, close that first.</li>
-  <li>Press <b>Connect printer</b> and pick your printer in the browser's list. There is no need to pair it in your computer's Bluetooth settings.</li>
-  <li>The pill at the top shows the printer's name. Press <b>Disconnect</b> when you're done.</li>
-</ol>
-<p>Pressing <b>Print</b> while not connected asks you to connect first.</p>
+    <section>
+      <h2 id="browser">Browser support</h2>
+      <p>For Bluetooth printing, open the labeler over HTTPS or <code>localhost</code> in <b>Chrome</b> or <b>Edge</b> on a computer or Android device with Web Bluetooth. In Safari and on iPhone or iPad, you can design and preview labels but can’t print over Bluetooth.</p>
+    </section>
 
-<h2 id="choose">Choosing the printer and label type</h2>
-<p>Choose your model under <b>Printer</b>: D101 (prints up to 24&nbsp;mm wide) or D11 / D110 (up to 12&nbsp;mm wide). The app doesn't detect the model, so pick it yourself.</p>
-<p>Choose your roll under <b>Label</b>, or enter a custom length and height in millimetres. Height is the width across the printer; length runs along the feed. The preview shows the label's outline and shades anything the printer can't print. Where the NIIMBOT app's name and ID for the stock are known, they appear under the list.</p>
+    <section>
+      <h2 id="connect">Connect a printer</h2>
+      <p>Turn on the printer and close the NIIMBOT phone app if it’s connected. Press <b>Connect printer</b> and select the device in the browser. You can skip pairing in system settings.</p>
+      <p>The printer’s name appears at the top. Press <b>Disconnect</b> when you’re done.</p>
+    </section>
 
-<h2 id="design">Designing</h2>
-<ul>
-  <li>Add text, images, QR codes, lines and icons from the toolbar, then click one to change its properties.</li>
-  <li>Drag to move and drag the corner handle to resize. Arrow keys nudge; hold Shift for bigger steps. Delete removes the selected item.</li>
-  <li>Each text block has its own font, size, bold, italic, white-on-black and alignment. <b>Auto-fit size</b> makes the text as large as its box allows. Press Enter for more lines.</li>
-  <li>Type <code>{date}</code> in text to print today's date.</li>
-  <li>Images print in black and white. Adjust <b>Threshold</b>, or turn on <b>Dither</b> for photos.</li>
-  <li>For a vertical rule, add a line and press <b>Turn 90°</b>. Its shorter side is the thickness.</li>
-</ul>
+    <section>
+      <h2 id="choose">Printer and label size</h2>
+      <p>Set the model manually. The <b>D101</b> prints up to 24 mm wide. The <b>D11</b> and <b>D110</b> print up to 12 mm wide. Only the D101 has been tested on hardware with this labeler.</p>
+      <p>Under <b>Label</b>, pick a roll in your model’s group. Selecting another group changes the printer. For a <b>Custom size</b>, enter the <b>Height</b> across the roll and the <b>Length</b> along the feed in millimetres. Shaded edges won’t print.</p>
+    </section>
 
-<h2 id="types">Designing each label type</h2>
-<h3>Rectangle</h3>
-<p>Design across the whole preview. The <b>Name + phone</b> and <b>Appliance info</b> starters show a two-line label and a two-column info label on 12 × 40&nbsp;mm stock.</p>
-<h3>Cable flag</h3>
-<p>A cable label has two faces that fold back to back around the cable, followed by a tail that wraps the cable and isn't printed. With <b>Same on both faces</b> ticked, type your text once on one face and it prints on both. Untick it to design each face separately. Try the <b>Cable flag</b> starter.</p>
-<h3>Round</h3>
-<p>Keep your design inside the circle outlines; some rolls have two circles per label.</p>
-<h3>Transparent</h3>
-<p>Choose a transparent roll from the list so the printer is told to find the gaps correctly.</p>
+    <section>
+      <h2 id="roll">Look up a roll</h2>
+      <p>Known NIIMBOT names and IDs appear below the label list. To check a roll, open <b>Look up a roll</b> under <b>Label</b>. Enter the seven-digit roll ID or pick an example, then press <b>Look up</b> to check the name and dimensions.</p>
+      <dl class="stock">
+        <dt><svg viewBox="0 0 54 22" aria-hidden="true"><rect x="2" y="3.5" width="50" height="15" rx="3"/></svg>Standard</dt>
+        <dd><code>1000168</code> &nbsp;12 × 40 mm</dd>
+        <dt><svg viewBox="0 0 54 22" aria-hidden="true"><path d="M1 6h35v2h17v6H36v2H1Z"/><path d="M18.5 6v10" stroke-dasharray="2 2"/></svg>Cable flag</dt>
+        <dd><code>1001190</code> &nbsp;12.5 × 74 mm + 35 mm unprinted tail</dd>
+      </dl>
+      <p>For a matching preset, press <b>Use this roll</b> to resize the current design. Check the preview afterward. If the service is unavailable or there’s no match, choose the size manually.</p>
+    </section>
 
-<h2 id="templates">Templates</h2>
-<p>Type a name under <b>Templates</b> and press <b>Save</b>. Saving again with the same name replaces it. Click a template or starter to load it, and ✕ to delete one of yours. Templates are saved in this browser for this site only; clearing the site's data deletes them. The current design is also restored when you come back.</p>
-<p>To move a design to another browser or keep a backup, open it, enter an optional name and choose <b>Export JSON</b>. The downloaded <code>label-template.json</code> includes text, QR contents and images. Check for private information before sharing it. Printer and connection settings stay on this device.</p>
-<p>Save your work before choosing <b>Import JSON</b>. A valid file replaces the current design and becomes the autosaved draft. Your saved templates stay as they were until you press <b>Save</b>. Use a new name to avoid replacing a saved template. Check the preview on the new device because fonts may differ.</p>
-<p>Use a version 1 file exported by this labeler, up to 2 MiB and 100 elements. If a file is too large, remove images or use smaller ones and export again. Imports with an unknown label type, invalid image or unsupported format leave your work unchanged.</p>
+    <section>
+      <h2 id="design">Edit a design</h2>
+      <p>Add text, an image, a QR code, a line or an icon from the toolbar. Select an item to edit its <b>Properties</b>.</p>
+      <dl>
+        <dt>Position</dt>
+        <dd>Drag to move or pull the corner handle to resize. Nudge with the arrow keys, hold <kbd>Shift</kbd> for bigger steps or press <kbd>Delete</kbd> to remove an item.</dd>
+        <dt>Text</dt>
+        <dd>Set the font, size, style and alignment for each block. Use <b>Auto-fit size</b> to fill the box, <kbd>Enter</kbd> for a new line and <code>{date}</code> for today’s date.</dd>
+        <dt>Images</dt>
+        <dd>Adjust <b>Threshold</b> to control which pixels print black. Try <b>Dither</b> for photos.</dd>
+        <dt>QR codes</dt>
+        <dd>Enter a link or text in <b>QR contents</b>. Use a short link on narrow labels.</dd>
+        <dt>Lines</dt>
+        <dd>Press <b>Turn 90°</b> for a vertical line. The shorter side sets its thickness.</dd>
+      </dl>
+    </section>
 
-<h2 id="print">Printing and copies</h2>
-<p>Set <b>Copies</b> (1 to 99) and <b>Darkness</b>, then press <b>Print</b>. Progress shows below. <b>Preview print</b> shows exactly what would be sent, without printing.</p>
+    <section>
+      <h2 id="types">Label types</h2>
+      <dl>
+        <dt>Rectangle</dt>
+        <dd>Use the whole white area. Try <b>Name + phone</b> for two lines or <b>Appliance info</b> for two columns.</dd>
+        <dt>Cable flag</dt>
+        <dd>Fold the two faces together at the red line and wrap the tail around the cable. Keep <b>Same on both faces</b> checked to repeat the design. Uncheck it to edit each side separately.</dd>
+        <dt>Round</dt>
+        <dd>Stay inside the circle outlines. Some rolls have two circles per label.</dd>
+        <dt>Transparent</dt>
+        <dd>Select a transparent preset so the printer can find the gaps between labels.</dd>
+      </dl>
+    </section>
 
-<h2 id="virtual">Virtual printer</h2>
-<p>Press <b>Virtual printer</b> to try everything without a printer or labels. It stands in for the model you chose, and a striped bar reminds you that nothing is printed on paper. After each print it shows the label enlarged and at actual size, warns about anything that would be cut off, and lets you download a PNG. Move the slider until the bar under the actual-size view measures 5&nbsp;cm on your screen.</p>
-<p>Use <b>Simulate</b> to see how failures look: a disconnect, no paper, wrong label, lid open, low battery, slow or dropped replies, or a dropped row packet. Press <b>Disconnect virtual</b> to leave.</p>
+    <section>
+      <h2 id="templates">Templates and JSON</h2>
+      <p>Under <b>Templates</b>, name your design and press <b>Save</b>. Reusing a name replaces that template. Select a template to load it or use × to delete it. This browser restores your last draft. Clearing site data removes both the draft and saved templates.</p>
+      <dl>
+        <dt>Export JSON</dt>
+        <dd>Open the design, optionally enter a name and download <code>label-template.json</code>. Check the text, QR contents and images before sharing. Printer and connection settings stay on your device.</dd>
+        <dt>Import JSON</dt>
+        <dd>Save your work first. A valid file replaces the autosaved draft. Your saved templates stay intact until you press <b>Save</b>. Use a new name for a separate copy and check the preview because fonts may differ.</dd>
+        <dt>File limits</dt>
+        <dd>Use a version 1 file from this labeler, up to 2 MiB and 100 elements. Remove or shrink large images before exporting. Invalid files leave your work unchanged.</dd>
+      </dl>
+    </section>
 
-<h2 id="trouble">Troubleshooting</h2>
-<ul>
-  <li><b>The printer isn't in the list:</b> check it's on and charged, and that no phone app is connected to it.</li>
-  <li><b>Nothing prints:</b> under <b>Printer → Troubleshooting</b>, try the other protocol.</li>
-  <li><b>Upside down:</b> change <b>Orientation</b> in the same place.</li>
-  <li><b>Printer error code 1, 2, 3 or 16:</b> usually lid open, no paper, low battery or wrong label. Check those, then print again.</li>
-  <li><b>Disconnected during a print:</b> move closer, press <b>Connect printer</b> and print again.</li>
-  <li><b>Text is cut off:</b> turn on <b>Auto-fit size</b> or make the box bigger. <b>Preview print</b> lists what would be lost.</li>
-</ul>
+    <section>
+      <h2 id="print">Printing and copies</h2>
+      <p>Set <b>Copies</b> from 1 to 99 and choose <b>Light</b>, <b>Normal</b> or <b>Dark</b> under <b>Darkness</b>. Use <b>Preview print</b> to inspect the data the printer will receive without using a label. Press <b>Print</b> and watch the progress beside the controls.</p>
+    </section>
 
-<h2 id="privacy">Privacy and credits</h2>
-<p>There is no account and no server. Designs, settings and templates stay in your browser, and printing goes directly from the browser to the printer.</p>
-<p>QR codes use <a href="qrcode.js">QR Code Generator for JavaScript</a> by Kazuhiko Arase (MIT). The printer protocol follows <a href="https://github.com/MultiMote/niimbluelib" target="_blank" rel="noopener">niimbluelib</a>. <a href="https://github.com/JeffSteinbok/niimbot-labeler" target="_blank" rel="noopener">Source and issues on GitHub</a>.</p>
+    <section>
+      <h2 id="virtual">Virtual printer</h2>
+      <p>Choose <b>Virtual printer</b> to disconnect any real printer and simulate the selected model. While the striped bar is visible, <b>Print (virtual)</b> sends jobs to the screen only.</p>
+      <p>Check the enlarged image and clipping warnings, or choose <b>Download PNG</b>. To calibrate <b>Actual size</b>, adjust the slider until the bar measures 5 cm on your screen.</p>
+      <p>Use <b>Simulate</b> to test a disconnect, printer errors, slow or missing replies, or a dropped row packet. Press <b>Disconnect virtual</b> to leave.</p>
+    </section>
+
+    <section>
+      <h2 id="trouble">Troubleshooting</h2>
+      <details>
+        <summary>My printer isn’t listed</summary>
+        <p>Check <a href="#browser">browser support</a>, enable Bluetooth and charge the printer. Turn it on, close any phone app using it and try <b>Connect printer</b> again.</p>
+      </details>
+      <details>
+        <summary>The printer connects but nothing prints</summary>
+        <p>Open <b>Troubleshooting</b> under <b>Printer</b> and try the other <b>Protocol</b>. The default is <b>Newer</b> for D101 and <b>Classic</b> for D11 and D110.</p>
+      </details>
+      <details>
+        <summary>The label prints upside down</summary>
+        <p>Under <b>Printer</b>, open <b>Troubleshooting</b> and switch <b>Orientation</b> between <b>Normal</b> and <b>Flipped 180°</b>.</p>
+      </details>
+      <details>
+        <summary>I see printer error 1, 2, 3 or 16</summary>
+        <p>These codes usually indicate an open lid (1), no paper (2), low battery (3) or the wrong label (16). Correct the issue and print again.</p>
+      </details>
+      <details>
+        <summary>The printer disconnected mid-print</summary>
+        <p>Move closer, press <b>Connect printer</b> and check how many copies printed before resending the remaining labels.</p>
+      </details>
+      <details>
+        <summary>Text is cut off</summary>
+        <p>Enable <b>Auto-fit size</b> or enlarge the text box. Keep it inside the printable area and use <b>Preview print</b> to check for clipping.</p>
+      </details>
+    </section>
+
+    <section>
+      <h2 id="privacy">Privacy and credits</h2>
+      <p>No account is required. Designs, settings and templates stay in your browser. Printing goes directly to the printer over Bluetooth. Only when you press <b>Look up</b> does the browser send your roll ID to <code>print.niimbot.com</code>. The request excludes printer details and design content.</p>
+      <p>QR codes use <a href="qrcode.js">QR Code Generator for JavaScript</a> by Kazuhiko Arase (MIT). The printer protocol follows <a href="https://github.com/MultiMote/niimbluelib" target="_blank" rel="noopener">niimbluelib</a>. <a href="https://github.com/JeffSteinbok/niimbot-labeler" target="_blank" rel="noopener">Source and issues on GitHub</a>.</p>
+      <div class="return"><a href="./">Back to the labeler</a><a href="#contents">Back to topics ↑</a></div>
+    </section>
+  </article>
+</div>
+<script type="module">
+  const main = document.querySelector('main');
+  const topics = main.querySelector('nav details');
+  const compact = matchMedia('(max-width: 800px)');
+  const links = [...topics.querySelectorAll('a')];
+  const headings = links.map(link => document.querySelector(link.hash));
+
+  // The last few topics can share a scroll position. Prefer the requested one while visible.
+  function showCurrentTopic() {
+    const { top, bottom } = main.getBoundingClientRect();
+    const positions = headings.map(heading => heading.getBoundingClientRect().top);
+    let index = links.findIndex(link => link.hash === location.hash);
+    if (index < 0 || positions[index] < top || positions[index] >= bottom) {
+      index = Math.max(0, positions.findLastIndex(y => y <= top + 25));
+    }
+    if (links[index].hasAttribute('aria-current')) return;
+    topics.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    links[index].setAttribute('aria-current', 'location');
+  }
+  function setTopicsLayout() {
+    topics.open = !compact.matches;
+    showCurrentTopic();
+  }
+  setTopicsLayout();
+  compact.addEventListener('change', setTopicsLayout);
+  main.addEventListener('scroll', showCurrentTopic);
+  window.addEventListener('hashchange', showCurrentTopic);
+</script>
 </main>
-<footer>Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.</footer>
+<footer>
+  <span class="credit">Made with <span role="img" aria-label="love">❤️</span> by Jeff Steinbok</span>
+  Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.
+</footer>
 </body>
 </html>

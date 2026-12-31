@@ -10,8 +10,12 @@ permissions:
   contents: read
 
 jobs:
-  print-check:
-    name: Print checks in Chrome
+  checks:
+    name: ${{ matrix.check }}
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [typecheck, coverage, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -22,20 +26,19 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Install the browser driver outside the repo
-        run: npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright-core@1.66.1
-      - name: Run check.html
-        env:
-          PLAYWRIGHT_DIR: ${{ runner.temp }}/pw
-        run: node .github/scripts/run-check.mjs
+      - run: npm ci
+      - name: Install Playwright Chromium
+        if: matrix.check != 'typecheck'
+        run: npx playwright install --with-deps chromium
+      - run: npm run ${{ matrix.check }}
 
   gate:
     if: always()
-    needs: [print-check]
+    needs: [checks]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Require every job to have passed
         env:
-          PRINT_CHECK: ${{ needs.print-check.result }}
-        run: test "$PRINT_CHECK" = success
+          CHECKS: ${{ needs.checks.result }}
+        run: test "$CHECKS" = success

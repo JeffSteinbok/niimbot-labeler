@@ -1,0 +1,23 @@
+{
+  "code": 1,
+  "status_code": 1,
+  "data": {
+    "name": "T12.5*74+35-65白色(CX3)",
+    "names": [
+      {
+        "languageCode": "en",
+        "name": "T12.5*74+35-65White INNPRO"
+      }
+    ],
+    "width": 74,
+    "height": 12.5,
+    "isCable": true,
+    "cableLength": 35,
+    "paperType": 1,
+    "profile": {
+      "extrain": {
+        "materialModelSn": "1001190"
+      }
+    }
+  }
+}
