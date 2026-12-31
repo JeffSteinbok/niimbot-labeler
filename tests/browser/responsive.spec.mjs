@@ -79,6 +79,46 @@ test.describe('stacked editor', () => {
   }
 });
 
+for (const [width, height] of [[320, 568], [1470, 980]]) {
+  test(`text clipping warns in place and still previews offline at ${width} × ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('./');
+    await page.locator('#clearBtn').click();
+    await page.locator('#border').check();
+    await page.locator('#addText').click();
+    const auto = page.getByLabel('Auto-fit size');
+    const text = page.locator('#prop-text');
+    const warning = page.locator('#textWarn');
+    await expect(warning).toHaveRole('status');
+    await auto.uncheck();
+    await page.locator('#prop-size').fill('32');
+    await text.fill('ABC');
+    await expect(warning).toBeEmpty();
+    const start = await text.boundingBox();
+    const long = 'ABC-ABCDEFGHIJKLMNOP';
+    await text.fill(long);
+    await expect(warning).toContainText('cut off');
+    await expect(warning).toBeInViewport({ ratio: 1 });
+    await expect(text).toBeFocused();
+    expect(await text.boundingBox()).toEqual(start);
+    await expect(page.locator('#prop-size')).toHaveValue('32');
+    await page.locator('#previewBtn').click();
+    await expect(page.locator('#jobWarnings')).toContainText(`“${long}” is cut off`);
+    expect(await page.evaluate(() => lastResult.dots.every((dot, i) => dot === bits[i]))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#status')).toHaveText('Not connected');
+    await text.fill('ABC');
+    await expect(warning).toBeEmpty();
+    await expect(page.locator('#prop-size')).toHaveValue('32');
+    await text.fill(long);
+    await expect(warning).toContainText('cut off');
+    await auto.check();
+    await expect(warning).toBeEmpty();
+    await expect(text).toHaveValue(long);
+    await expectPinnedFrame(page);
+  });
+}
+
 test('narrow virtual preview places both actions below its title and supports enlarged text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await chooseStarter(page, 'Appliance info');
