@@ -151,7 +151,8 @@ test.describe('with a simulated Bluetooth chooser', () => {
     const virtual = page.locator('#virtualBtn'), banner = page.locator('#simBar');
     await expect(virtual).toBeHidden();
     await connect.click();
-    await expect(status).toHaveText('Connected: Test device');
+    await expect(status).toHaveText('Connected');
+    await expect(page.locator('#printerDetails')).toContainText('Unknown model');
     await summary.press('Enter');
     await page.keyboard.press('Tab');
     await expect(virtual).toBeFocused();
@@ -165,7 +166,7 @@ test.describe('with a simulated Bluetooth chooser', () => {
     await expect(banner).toBeVisible();
     await expect(page.locator('#printBtn')).toHaveText('Print (virtual)');
     await connect.click();
-    await expect(status).toHaveText('Connected: Test device');
+    await expect(status).toHaveText('Connected');
     await expect(banner).toBeHidden();
     await expect(virtual).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#printBtn')).toHaveText('Print');

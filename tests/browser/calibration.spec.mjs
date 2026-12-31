@@ -34,7 +34,7 @@ test.describe('two simulated Bluetooth printers of the same model', () => {
     await toggle();
     await expect(x).toHaveValue('0.125');
     await toggle();
-    await expect(page.locator('#status')).toHaveText('Connected: D101');
+    await expect(page.locator('#status')).toHaveText('Connected');
     await expect(x).toHaveValue('0.125');
     await page.click('#resetCalibration');
     await toggle();

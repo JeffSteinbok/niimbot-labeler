@@ -23,7 +23,8 @@ export function detectPrinterModel(name) {
   const [model, ...serial] = (name ?? '').trim().toUpperCase()
     .replace(/^NIIMBOT[\s_.:-]*/, '').split(/[\s_.:-]+/);
   if (serial.some(part => !/^[A-Z0-9]+$/.test(part) || /^(?:NIIMBOT)?[DB]\d/.test(part))) return null;
-  return PRINTERS.find(p => p.name.split(' / ').includes(model)) ?? null;
+  const profile = PRINTERS.find(p => p.name.split(' / ').includes(model));
+  return profile ? { ...profile, name: model } : null;
 }
 
 //  id     saved in templates, so don't rename one once used

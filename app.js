@@ -976,7 +976,9 @@ function validSize(focus = false) {
   return sizeWarn.hidden;
 }
 /** @param {Label} l */
-const labelName = l => `${l.h} × ${l.len + (l.tail ? l.tail.len : 0)} mm` +
+const labelSize = l => `${l.h} × ${l.len} mm` + (l.tail ? ` + ${l.tail.len} mm tail` : '');
+/** @param {Label} l */
+const labelName = l => labelSize(l) +
   [l.media === 'transparent' && 'transparent', l.note].filter(Boolean).map(t => ` · ${t}`).join('');
 modelSel.innerHTML = PRINTERS.map(p => `<option value="${p.head}">${p.name} (prints up to ${p.headMm} mm wide)</option>`).join('');
 presetSel.innerHTML = PRINTERS.map(p => `<optgroup label="${p.name}">` +
@@ -986,7 +988,9 @@ presetSel.innerHTML = PRINTERS.map(p => `<optgroup label="${p.name}">` +
 // Select the current label, under the current printer when that printer lists it.
 function syncPicker() {
   const profile = printerFor(currentHead());
-  control('modelInfo', HTMLElement).textContent = `Model: ${profile.name} · prints up to ${profile.headMm} mm wide`;
+  const info = control('modelInfo', HTMLElement);
+  const description = `Model: ${profile.name} · prints up to ${profile.headMm} mm wide`;
+  if (info.textContent !== description) info.textContent = description;
   for (const group of presetSel.querySelectorAll('optgroup')) {
     group.disabled = Printer.connected && group.label !== profile.name;
   }
@@ -1125,6 +1129,7 @@ function setupRollLookup() {
 
 // Detection is scoped to one physical connection. Never cache a tag in the draft.
 const detectRoll = control('detectRoll', HTMLButtonElement);
+const printerDetails = control('printerDetails', HTMLElement);
 const rollMessage = control('detectedRoll', HTMLElement);
 const useDetectedRoll = control('useDetectedRoll', HTMLButtonElement);
 const lookupDetectedRoll = control('lookupDetectedRoll', HTMLButtonElement);
@@ -1143,13 +1148,28 @@ function rollBlocked() {
     mismatch() || (needsCheck() && confirmed !== stockKey()));
 }
 
+// Only report what the connected printer identified. The selected stock may differ.
+function loadedRoll() {
+  if (!supportsDetection()) return 'Roll detection unavailable';
+  if (reading) return 'Checking roll…';
+  if (readIssue || !tag) return 'Roll unread';
+  if (!detected) return 'Unknown roll';
+  const type = detected.shape === 'cable' ? 'Cable flag' : detected.media === 'transparent' ? 'Transparent' : 'Standard';
+  return `${type} · ${labelSize(detected)}`;
+}
+
 function syncDetection() {
   const panel = control('rollDetection', HTMLElement);
   panel.hidden = !Printer.connected;
-  if (panel.hidden) return;
   const supported = supportsDetection();
   const locked = reading || printing || connecting;
+  detectRoll.hidden = !supported;
   detectRoll.disabled = locked || !supported;
+  detectRoll.setAttribute('aria-busy', String(reading));
+  const model = detectPrinterModel(Printer.device?.name);
+  const details = Printer.connected ? `${model?.name ?? 'Unknown model'} · ${loadedRoll()}` : '';
+  if (printerDetails.textContent !== details) printerDetails.textContent = details;
+  if (panel.hidden) return;
   useDetectedRoll.disabled = lookupDetectedRoll.disabled = confirmRoll.disabled = locked;
   useDetectedRoll.hidden = !mismatch() || currentHead() !== 192;
   lookupDetectedRoll.hidden = !tag || !!detected;
@@ -1218,7 +1238,7 @@ async function checkRoll(action) {
   } catch {
     if (token !== generation) return false;
     // A transient failure must not erase evidence of a mismatch.
-    readIssue = action === 'lookup' ? 'No verified match from NIIMBOT.' : 'Could not read the tag. Try Detect roll again.';
+    readIssue = action === 'lookup' ? 'No verified match from NIIMBOT.' : 'Could not read the tag. Try Refresh roll again.';
   } finally {
     if (token === generation) {
       reading = false;
@@ -1232,7 +1252,12 @@ async function checkRoll(action) {
   }
   return before === stockKey() && !rollBlocked();
 }
-detectRoll.onclick = () => checkRoll('detect');
+detectRoll.onclick = async () => {
+  if (detectRoll.disabled) return;
+  const focused = document.activeElement === detectRoll;
+  await checkRoll('detect');
+  if (focused && document.activeElement === document.body) detectRoll.focus({ preventScroll: true });
+};
 lookupDetectedRoll.onclick = () => checkRoll('lookup');
 
 // Preserve a filled layout across size changes, including a single mirrored face.
@@ -1570,6 +1595,7 @@ control('pngBtn', HTMLButtonElement).onclick = () => {
 //  Connect & print
 // ============================================================================
 const statusEl = control('status', HTMLElement);
+const connection = control('connection', HTMLElement);
 const connectBtn = control('connectBtn', HTMLButtonElement);
 const virtualBtn = control('virtualBtn', HTMLButtonElement);
 const printBtn = control('printBtn', HTMLButtonElement), previewBtn = control('previewBtn', HTMLButtonElement);
@@ -1580,12 +1606,15 @@ let transferring = false;
 let sim = null;   // the connected virtual printer, if any
 let connecting = false, printing = false;
 /** @param {string} text @param {string} [kind] */
-function setStatus(text, kind = '') { statusEl.textContent = text; statusEl.className = 'pill ' + kind; }
+function setStatus(text, kind = '') {
+  if (statusEl.textContent !== text) statusEl.textContent = text;
+  connection.className = 'pill ' + kind;
+}
 function showConnection(idle = 'Not connected') {
   if (sim) {
     sim.virtual.name = 'Virtual ' + printerFor(currentHead()).name;
     setStatus(`Connected: ${sim.virtual.name}`, 'busy');
-  } else if (Printer.connected) setStatus(`Connected: ${Printer.device?.name || 'Printer'}`, 'ok');
+  } else if (Printer.connected) setStatus('Connected', 'ok');
   else setStatus(idle, idle === 'Not connected' ? 'idle' : '');
   connectBtn.textContent = Printer.connected ? 'Disconnect' : 'Connect printer';
   virtualBtn.textContent = sim ? 'Disconnect virtual' : 'Virtual printer';

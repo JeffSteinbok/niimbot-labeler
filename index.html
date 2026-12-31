@@ -37,8 +37,19 @@
   header h1 { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
   /* Frame the wordmark inside the supplied image's uneven white margins. */
   header h1 img { width: 94px; height: 39px; object-fit: cover; object-position: 10% center; margin: -10px 0 -6px; }
-  #connectBtn { min-height: 40px; }
-  #status { justify-self: end; max-height: 25dvh; overflow: auto; overflow-wrap: anywhere; }
+  /* The transparent edges extend the 32px button's hit area to 40px. */
+  #connectBtn { height: 40px; padding-block: 0; border: 0; border-block: 4px solid transparent; border-radius: 6px / 10px; background-clip: padding-box; }
+  #connection { display: flex; align-items: center; justify-self: end; max-width: 100%; max-height: 25dvh; overflow: auto; overflow-wrap: anywhere; text-align: center; }
+  #connection.ok { border-radius: 12px; font-weight: 600; }
+  #printerDetails { display: block; font-size: 11px; line-height: 14px; font-weight: 400; }
+  #detectRoll { flex: none; width: 40px; height: 40px; margin: -4px -10px -4px 0; padding: 0; color: inherit; background: transparent; border: 0; border-radius: 10px; }
+  #detectRoll:enabled:hover { background: #0001; }
+  #detectRoll:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+  #detectRoll svg { display: block; margin: auto; }
+  @media (prefers-reduced-motion: no-preference) {
+    #detectRoll[aria-busy=true] svg { animation: refresh 1s linear infinite; }
+    @keyframes refresh { to { transform: rotate(360deg); } }
+  }
   .gh, #menuToggle { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink); }
   #menuToggle { anchor-name: --menu-toggle; }
   .gh:hover, #menuToggle:hover, #menuToggle:has(+ :popover-open), #appMenu :is(a, button:enabled):hover { background: var(--accent-soft); color: var(--accent-strong); }
@@ -124,7 +135,8 @@
   }
   textarea { resize: vertical; min-height: 64px; }
   input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-  #model { font-size: 12px; padding-left: 2px; padding-right: 0; scroll-margin-top: var(--stage-height); }
+  #model, #labelPreset { font-size: 12px; padding-left: 2px; padding-right: 0; scroll-margin-top: var(--stage-height); }
+  #labelPreset { letter-spacing: -.02em; }
   button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
   button:enabled:hover { background: #f6f6f3; }
   button:enabled:active { background: #ecece6; }
@@ -209,15 +221,18 @@
     .hint { order: 1; }
     #props textarea { font-size: 16px; }
   }
+  @media (max-width: 740px) {
+    header { padding-inline: 8px; column-gap: 5px; }
+    #connectBtn { padding-inline: 8px; }
+  }
   @media (max-width: 620px) {
     header { grid-template-columns: 1fr auto auto; padding: 2px 8px; column-gap: 5px; }
     .gh { display: none; }
     #appMenu .mobile-source { display: flex; }
-    #status { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
-    #status.idle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    #connectBtn { padding-inline: 8px; }
+    #connection { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+    #connection.idle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
-  @media (max-width: 365px) {
+  @media (max-width: 365px), (min-width: 621px) and (max-width: 680px) {
     header { padding-inline: 5px; column-gap: 3px; }
     header h1 { font-size: 16px; gap: 3px; }
     header h1 img { width: 76px; height: 32px; margin: -6px 0; }
@@ -235,7 +250,14 @@
 <body>
 <header>
   <h1><img src="assets/niimbot.png" alt="NIIMBOT"> Labeler</h1>
-  <span id="status" class="pill idle" role="status">Not connected</span>
+  <div id="connection" class="pill idle">
+    <div><span id="status" role="status">Not connected</span><small id="printerDetails"></small></div>
+    <button id="detectRoll" type="button" aria-label="Refresh roll" title="Refresh roll" aria-describedby="printerDetails" hidden disabled>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7"/>
+      </svg>
+    </button>
+  </div>
   <button id="connectBtn" class="primary">Connect printer</button>
   <a class="gh" href="https://github.com/JeffSteinbok/niimbot-labeler" target="_blank" rel="noopener" aria-label="View source on GitHub (opens in a new tab)" title="View source on GitHub">
     <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
@@ -286,7 +308,6 @@
       </div>
       <p id="sizeWarn" class="warn" role="alert" hidden></p>
       <div id="rollDetection" hidden>
-        <button id="detectRoll" type="button">Detect roll</button>
         <p class="muted" id="detectedRoll" role="status"></p>
         <button id="useDetectedRoll" type="button" hidden>Use this roll</button>
         <button id="lookupDetectedRoll" type="button" hidden>Send product barcode to NIIMBOT</button>
