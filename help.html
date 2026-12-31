@@ -220,10 +220,10 @@
       <p class="intro">Load a 12 × 40 mm roll and open the <a href="./">labeler</a>.<br>No printer handy? Use the <a href="#virtual">virtual printer</a>.</p>
       <ol role="list">
         <li>Save any work you want to keep, then choose <b>Pantry jar</b> under <b>Templates</b>.</li>
-        <li>Choose your model under <b>Printer</b>. Check that <b>Label</b> matches the roll you loaded.</li>
+        <li>Press <b>Connect printer</b> and choose your printer, or use the <a href="#virtual">virtual printer</a>. Check the model under <b>Printer</b> and make sure <b>Label</b> matches your roll.</li>
         <li>Select “Flour” and edit it in <b>Properties</b>. The second line prints today’s date.</li>
         <li>Use <b>Print Preview</b> to check the fit. Close the preview and set <b>Copies</b> to 1.</li>
-        <li>Press <b>Connect printer</b> and choose your printer, then press <b>Print</b>. To try it on screen, choose <b>Virtual printer</b> and press <b>Print (virtual)</b>.</li>
+        <li>Press <b>Print</b> for a real label or <b>Print (virtual)</b> to try it on screen.</li>
       </ol>
     </section>
 
@@ -240,8 +240,9 @@
 
     <section>
       <h2 id="choose">Printer and label size</h2>
-      <p>Set the model manually. The <b>D101</b> prints up to 24 mm wide. The <b>D11</b> and <b>D110</b> print up to 12 mm wide. Only the D101 has been tested on hardware with this labeler.</p>
-      <p>Under <b>Label</b>, pick a roll in your model’s group. Selecting another group changes the printer. For a <b>Custom size</b>, enter the <b>Height</b> across the roll (4–30 mm) and the <b>Length</b> along the feed (10–200 mm). Shaded edges won’t print.</p>
+      <p>When you connect, the labeler looks for <b>D101</b> (24 mm print width), <b>D11</b> or <b>D110</b> (shared 12 mm profile) in the Bluetooth name. This browser remembers the profile for offline use. Only the D101 has been tested on hardware with this labeler.</p>
+      <p>If the name is unrecognized, a warning shows which profile is still in use. Check or change it under <b>Printer → Troubleshooting → Model</b> before printing. Connecting a recognized printer updates the model again. A manual <b>Protocol</b> choice takes precedence over the model default.</p>
+      <p>Under <b>Label</b>, pick a roll in your model’s group. Other groups are disabled while a real printer is connected. Offline or with a virtual printer, changing groups also switches the model. For a <b>Custom size</b>, enter the <b>Height</b> across the roll (4–30 mm) and the <b>Length</b> along the feed (10–200 mm). Shaded edges won’t print.</p>
     </section>
 
     <section>
@@ -314,7 +315,7 @@
     <section>
       <h2 id="calibration">Print Calibration</h2>
       <p>Choose <b>Printer → Print Calibration → Test Pattern</b> to try a roll without changing your design. Check <b>Print Preview</b>, then press <b>Print</b> for one copy. Hold the arrow upright. The outline follows the safe area on each face, with ticks 1 mm apart.</p>
-      <p>Compare the left and right gaps between the outline and the label edge, then compare the top and bottom gaps. Move the print toward the wider gap by half the difference. <b>Back to design</b> restores the original model, label and copy count.</p>
+      <p>Compare the left and right gaps between the outline and the label edge, then compare the top and bottom gaps. Move the print toward the wider gap by half the difference. <b>Back to design</b> restores the original label and copy count. A real printer connected during the test keeps its model.</p>
       <p>If every print is off by the same amount, choose the model and label size, then open <b>Printer → Print Calibration</b>. If the print sits 1 mm too far left and 0.5 mm too low, enter <b>1</b> for X and <b>−0.5</b> for Y.</p>
       <p>Positive X moves right and positive Y moves down as you read the label upright, even with the orientation flipped. Use the up and down arrow keys to adjust one dot (0.125 mm) at a time, up to 5 mm in either direction. For a D101 with the standard 12 × 40 mm gap roll, the initial offsets are <b>X +0.375 mm</b> and <b>Y −0.25 mm</b>. Other combinations start at zero. Saved settings, including zero, take priority.</p>
       <p>Check <b>Print Preview</b> for clipping. The entire print moves, including borders and both cable faces. The editor shows offsets on the test pattern and keeps your design in place. Reduce the offset if ink falls off the label. A QR code must keep its four-module clear margin before you can preview or print.</p>

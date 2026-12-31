@@ -48,7 +48,7 @@ export class PrinterConnection {
   async connect(bluetooth = navigator.bluetooth) {
     if (!bluetooth) throw new Error('Web Bluetooth is unavailable.');
     const device = await bluetooth.requestDevice({
-      filters: [{ services: [SERVICE] }, { namePrefix: 'D1' }, { namePrefix: 'B' }],
+      filters: [{ services: [SERVICE] }, ...['D1', 'd1', 'B', 'NIIMBOT', 'Niimbot', 'niimbot'].map(namePrefix => ({ namePrefix }))],
       optionalServices: [SERVICE],
     });
     // A GATT link alone is not ready to print until it can receive replies.

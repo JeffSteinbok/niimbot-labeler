@@ -43,7 +43,7 @@ Only the label's width is sent, in whole bytes and centred, not the whole head. 
 
 Calibration uses a separate local storage key for each printer profile (head width), stock ID and pair of dimensions. The editor omits zero calibration from version 1 JSON. Otherwise it adds a top-level `"calibration": {"xMm": 0.125, "yMm": -0.25}` alongside `design`. Both values must be numbers from −5 to 5 in whole dots (8 dots/mm). Extra fields are rejected. Import requires explicit consent to replace the current profile’s offsets for the imported stock. Older files keep local calibration.
 
-The app has no handshake, model detection or battery query: the model and protocol are the ones picked in the page.
+After Bluetooth notifications start, `detectPrinterModel` matches a complete D101, D11 or D110 name token, optionally prefixed by NIIMBOT and followed by a separated serial. D11 and D110 share the 96-dot profile. Only the profile width is saved in `labeler.model`. Unknown names retain the current profile with a warning. A manual protocol override survives model changes. Virtual printers and previews skip detection. There is no model handshake or battery query.
 
 ## Virtual printer and checks
 

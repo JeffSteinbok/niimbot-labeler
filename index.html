@@ -74,7 +74,7 @@
   #calibration .muted { margin: 6px 0; }
   #calibration label { color: var(--ink); }
   #calibration input { margin: 4px 0; }
-  #calibrationWarn { flex-basis: 100%; margin: 0; }
+  #calibrationWarn, #modelWarn { flex-basis: 100%; margin: 0; }
   #undoText { float: right; padding: 4px 8px; color: var(--accent-strong); }
   .preview-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   #previewTitle { flex: 1 1 18rem; margin: 0; font-size: .875rem; letter-spacing: normal; text-transform: none; color: var(--ink); }
@@ -108,7 +108,7 @@
   }
   textarea { resize: vertical; min-height: 64px; }
   input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-  #model { font-size: 12px; padding-left: 2px; padding-right: 0; }
+  #model { font-size: 12px; padding-left: 2px; padding-right: 0; scroll-margin-top: var(--stage-height); }
   button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
   button:enabled:hover { background: #f6f6f3; }
   button:enabled:active { background: #ecece6; }
@@ -283,8 +283,7 @@
 
     <section>
       <h2>Printer</h2>
-      <label for="model">Model</label>
-      <select id="model"></select>
+      <p class="muted" id="modelInfo" role="status"></p>
       <details id="calibration">
         <summary id="calibrationTitle">Print Calibration</summary>
         <button type="button" id="testPattern" aria-pressed="false" aria-controls="view patternInfo">Test Pattern</button>
@@ -304,6 +303,9 @@
       </details>
       <details style="margin-top:12px">
         <summary>Troubleshooting</summary>
+        <label for="model">Model</label>
+        <select id="model" aria-describedby="modelHint"></select>
+        <p id="modelHint" class="muted">Choose a model manually if needed. Connecting a recognized printer updates this choice.</p>
         <label for="protocol">Protocol</label>
         <select id="protocol">
           <option value="v1">Classic (D11, D110)</option>
@@ -347,7 +349,7 @@
         <h2>Test Pattern</h2>
         <p class="empty">The outline marks the safe area. Ticks are 1 mm apart. The arrow points up.</p>
         <p class="empty">Check Print Preview, then print one label. Compare opposite margins and adjust Print Calibration.</p>
-        <p class="empty">Back to design restores your model, label and copy count.</p>
+        <p class="empty">Back to design restores your label and copy count. A connected printer keeps its model.</p>
       </div>
       <div id="designProps">
         <button id="undoText" hidden>Undo add</button>
@@ -357,6 +359,7 @@
     </aside>
 
     <div class="printbar">
+      <div id="modelWarn" role="alert" class="warn" hidden></div>
       <div id="calibrationWarn" role="alert" class="warn" hidden></div>
       <div class="field"><label for="copies">Copies</label><input id="copies" type="number" min="1" max="99" value="1" step="1" required aria-describedby="copiesWarn"></div>
       <div class="field"><label for="density">Darkness</label>
