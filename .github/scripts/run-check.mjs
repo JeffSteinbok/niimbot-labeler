@@ -1,4 +1,5 @@
 // Serves the repo, runs check.html in headless Chrome and fails unless every check passes.
+import { checkTemplates } from './check-templates.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -28,6 +29,7 @@ try {
   await page.waitForFunction(() => /^(PASS|FAIL)$/.test(document.title), null, { timeout: 120000 });
   console.log(await page.locator('#out').textContent());
   process.exitCode = await page.title() === 'PASS' ? 0 : 1;
+  await checkTemplates(page);
 } finally {
   await browser.close();
   server.close();
