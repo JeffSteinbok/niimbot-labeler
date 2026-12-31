@@ -39,7 +39,9 @@ function shapes(dots) {
     const html = await (await fetch('index.html', { cache: 'no-store' })).text();
     await new Promise(r => { frame.onload = r; frame.srcdoc = html.replace('<head>', '<head>' + memoryStorage); document.body.append(frame); });
     const app = frame.contentWindow.eval.bind(frame.contentWindow);
-    app(`selectPrinter(192); loadDesign(STARTERS.find(t => t.name === 'Cable flag'));`);
+    // Compare packets with original design coordinates using an explicit zero correction.
+    app(`selectPrinter(192); document.getElementById('resetCalibration').click();
+         loadDesign(STARTERS.find(t => t.name === 'Cable flag'));`);
 
     for (const orient of ['cw', 'ccw']) {
       app(`document.getElementById('orient').value = '${orient}';`);

@@ -97,8 +97,8 @@ const dims = () => {
   return { W: Math.round(stock().len * DPMM), H, head, full, top: Math.floor((full - H) / 2) };
 };
 
-// All geometry here is relative to the printable bitmap. Cable panels already
-// include their margins. Keep the physical limits separate for manual QR moves.
+// All geometry here is relative to the printable bitmap. Keep the physical
+// limits separate for manual QR moves.
 const BORDER = 3;
 /** @param {ReturnType<typeof dims>} size @param {Label | null} def @param {number} [margin] */
 function regions({ W, H, top, full }, def, margin = DPMM) {
@@ -107,7 +107,12 @@ function regions({ W, H, top, full }, def, margin = DPMM) {
     const x0 = Math.max(0, Math.round(x)), y0 = Math.max(0, Math.round(y - top));
     return { x: x0, y: y0, w: Math.min(W, Math.round(x + w)) - x0, h: Math.min(H, Math.round(y - top + h)) - y0, r: 8 };
   };
-  if (def && def.panels) return def.panels.map(([x, y, w, h]) => box(x * DPMM, y * DPMM, w * DPMM, h * DPMM));
+  if (def?.panels) {
+    // Leave half a millimetre on every side of each face for printer registration.
+    const inset = margin ? DPMM / 2 : 0;
+    return def.panels.map(([x, y, w, h]) =>
+      box(x * DPMM + inset, y * DPMM + inset, w * DPMM - 2 * inset, h * DPMM - 2 * inset));
+  }
   if (def && def.circles) {
     const radius = def.circles.d * DPMM / 2;
     const r = margin ? Math.min(radius - margin, H / 2) : radius;
@@ -1700,8 +1705,9 @@ picker.onchange = () => {
     const before = state();
     const target = deviceId();
     const checkUnchanged = () => {
-      if (before !== state() || target !== deviceId() || connecting || printing || pattern) {
-        throw Error('The design or printer changed, or a print is running. Try importing again.');
+      if (target !== deviceId() || connecting) throw Error('The selected printer changed. Try importing again.');
+      if (before !== state() || printing || pattern) {
+        throw Error('The design changed or a print is running. Try importing again.');
       }
     };
     const { design, images, calibration } = await readTemplate(file, catalog);

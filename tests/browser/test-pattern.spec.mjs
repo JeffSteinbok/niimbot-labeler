@@ -1,4 +1,25 @@
-import { test, expect, chooseStarter, connectVirtual, printVirtual, expectPrint, downloadPrint } from './labeler.mjs';
+import { test, expect, chooseStarter, connectVirtual, printVirtual, expectPrint, downloadPrint, expectDefaultD101Print } from './labeler.mjs';
+
+test('a fresh standard roll shifts the pattern once, hides design warnings and remembers an explicit zero', async ({ page }) => {
+  await page.goto('./');
+  await page.click('#clearBtn');
+  await page.click('#addText');
+  await page.fill('#prop-x', '-500');
+  await expect(page.locator('#textWarn')).toContainText('cut off');
+  await page.click('#calibrationTitle');
+  await page.click('#calibration #testPattern');
+  await expect(page.locator('#textWarn')).toBeEmpty();
+  await page.click('#previewBtn');
+  await expectPrint(page);
+  await expectDefaultD101Print(page);
+  await page.click('#closePreview');
+  await page.click('#resetCalibration');
+  await page.click('#testPattern');
+  await expect(page.locator('#textWarn')).toContainText('cut off');
+  await page.reload();
+  await expect(page.locator('#offsetX')).toHaveValue('0');
+  await expect(page.locator('#offsetY')).toHaveValue('0');
+});
 
 test('temporary stock, editing lock, undo and reload preserve the design', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -10,6 +31,8 @@ test('temporary stock, editing lock, undo and reload preserve the design', async
   const state = () => page.evaluate(() => [S, uid, localStorage.getItem('labeler.current'), localStorage.getItem('labeler.templates')]);
   const original = await state();
   const toggle = page.locator('#testPattern');
+  await expect(toggle).toBeHidden();
+  await page.click('#calibrationTitle');
   await expect(toggle).toHaveAccessibleName('Test Pattern');
   await toggle.press('Enter');
   await expect(toggle).toHaveAccessibleName('Back to design');
@@ -29,7 +52,10 @@ test('temporary stock, editing lock, undo and reload preserve the design', async
   await page.fill('#labelLen', '10');
   await page.fill('#labelH', '4');
   expect(await state()).toEqual(original);
+  await page.click('#calibrationTitle');
+  await expect(toggle).toBeVisible();
   await toggle.click();
+  await expect(page.locator('#calibrationTitle')).toBeFocused();
   await expect(page.locator('#labelPreset')).toHaveValue('192:12x40');
   await expect(page.locator('#copies')).toHaveValue('37');
   await expect(page.locator('#prop-text')).toHaveValue('Sample');
@@ -38,6 +64,7 @@ test('temporary stock, editing lock, undo and reload preserve the design', async
   await expect(page.locator('#undoText')).toBeHidden();
   await page.waitForFunction(() => !localStorage.getItem('labeler.current')?.includes('Sample'));
   const saved = await page.evaluate(() => snapshot('draft'));
+  await page.click('#calibrationTitle');
   await toggle.click();
   await page.selectOption('#labelPreset', '96:round-14x28');
   await page.reload();
@@ -53,17 +80,12 @@ for (const [preset, model, protocol, orientation] of [
   test(`pattern preview and one virtual print agree on ${model} ${orientation}`, async ({ page }) => {
     await page.goto('./');
     await page.fill('#copies', '99');
+    await page.click('#calibrationTitle');
     await page.click('#testPattern');
     await page.selectOption('#labelPreset', preset);
-    await page.click('#calibration summary');
     await page.fill('#offsetX', '0.25');
     await page.fill('#offsetY', '-0.125');
     const cable = preset.includes('cable');
-    if (cable) {
-      // The panel itself is the safe area. Any horizontal shift puts ink past its edge.
-      await expect(page.locator('#calibrationWarn')).toContainText('outside the label faces');
-      await page.fill('#offsetX', '0');
-    }
     const checkPrint = async () => {
       if (!cable) return expectPrint(page);
       await expect(page.locator('#preview')).toBeVisible();
@@ -77,21 +99,22 @@ for (const [preset, model, protocol, orientation] of [
     await expect(page.locator('#jobInfo')).toContainText(model + ' · ' + protocol);
     await expect(page.locator('#jobInfo')).toContainText(preset.includes('clear') ? 'transparent' : 'gap');
     const preview = await downloadPrint(page);
-    expect(await page.evaluate(dx => {
+    expect(await page.evaluate(() => {
       const { W, H, top, dots } = lastResult;
       const image = design.getContext('2d').getImageData(0, 0, W, H).data;
       return bits.some(Boolean) && bits.every((_, i) => {
-        const shifted = i % W >= dx && i < W * (H - 1) ? bits[i + W - dx] : 0;
+        const shifted = i % W >= 2 && i < W * (H - 1) ? bits[i + W - 2] : 0;
         return dots[i + top * W] === shifted && image[4 * i] === (shifted ? 0 : 255);
       });
-    }, cable ? 0 : 2)).toBe(true);
+    })).toBe(true);
     await page.click('#closePreview');
     await connectVirtual(page, model);
     if (cable) {
-      await page.fill('#offsetX', '0.25');
+      await page.fill('#offsetX', '0.625');
+      await expect(page.locator('#calibrationWarn')).toContainText('outside the label faces');
       await expect(page.locator('#printBtn')).toBeDisabled();
       await expect(page.locator('#previewBtn')).toBeEnabled();
-      await page.fill('#offsetX', '0');
+      await page.fill('#offsetX', '0.25');
     }
     await printVirtual(page);
     await expect(page.locator('#testPattern')).toBeDisabled();

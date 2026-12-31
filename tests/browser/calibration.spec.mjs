@@ -1,12 +1,90 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect, connectVirtual, printVirtual, expectPrint, downloadPrint } from './labeler.mjs';
 
+test.describe('two simulated Bluetooth printers of the same model', () => {
+  test.use({ mockChooser: true });
+
+  test('private overrides follow the device, survive reconnect and require scoped import consent', async ({ page }) => {
+    const logs = [];
+    page.on('console', message => logs.push(message.text()));
+    await page.goto('./');
+    await page.evaluate(async () => {
+      const { virtualDevice } = await import('./virtual-printer.js');
+      const devices = ['synthetic-device-A', 'synthetic-device-B'].map(id =>
+        Object.assign(virtualDevice('D101'), { id }));
+      const queue = [devices[0], devices[1], devices[0], devices[1]];
+      navigator.bluetooth.requestDevice = async () => queue.shift();
+    });
+    const toggle = () => page.click('#connectBtn');
+    const x = page.locator('#offsetX'), y = page.locator('#offsetY');
+    await page.click('#calibrationTitle');
+    await x.fill('0.125');
+    await toggle();
+    await expect(page.locator('#offsetHint')).toContainText('this connected printer');
+    await expect(x).toHaveValue('0.125');
+    await x.fill('0.5');
+    await page.selectOption('#labelPreset', '192:clear-14x25');
+    await expect(x).toHaveValue('0.5');
+    const download = page.waitForEvent('download');
+    await page.click('#exportTpl');
+    const json = await readFile(await (await download).path(), 'utf8');
+    expect(JSON.parse(json).calibration).toEqual({ xMm: 0.5, yMm: -0.25 });
+    expect(json).not.toContain('synthetic-device');
+    await toggle();
+    await expect(x).toHaveValue('0.125');
+    await toggle();
+    await expect(page.locator('#status')).toHaveText('Connected: D101');
+    await expect(x).toHaveValue('0.125');
+    await page.click('#resetCalibration');
+    await toggle();
+    await expect(x).toHaveValue('0.125');
+    await toggle();
+    await expect(x).toHaveValue('0.5');
+    await page.evaluate(() => Printer.device.gatt.disconnect());
+    await expect(x).toHaveValue('0.125');
+    await toggle();
+    await expect(x).toHaveValue('0');
+    await expect(y).toHaveValue('0');
+
+    const dialog = page.locator('#importCalibration');
+    const load = async () => {
+      await page.setInputFiles('#templateFile', { name: 'test.json', mimeType: 'application/json', buffer: Buffer.from(json) });
+      await expect(dialog).toContainText('every label on this connected printer');
+      await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+    };
+    for (const apply of [false, true]) {
+      await load();
+      if (apply) await dialog.getByRole('checkbox').check();
+      await dialog.getByRole('button', { name: 'Import design' }).click();
+      await expect(page.locator('#importTpl')).toBeEnabled();
+      await page.selectOption('#labelPreset', '192:12x40');
+      await expect(x).toHaveValue(apply ? '0.5' : '0');
+    }
+    // A dropped connection must never redirect consent to the model profile.
+    await load();
+    await dialog.getByRole('checkbox').check();
+    await page.evaluate(() => Printer.device.gatt.disconnect());
+    await dialog.getByRole('button', { name: 'Import design' }).click();
+    await expect(page.locator('#templateStatus')).toContainText('printer changed');
+    await expect(x).toHaveValue('0.125');
+    await connectVirtual(page);
+    await expect(x).toHaveValue('0.125');
+    await expect(page.locator('#offsetHint')).toContainText('D101 profile');
+    expect(await page.evaluate(() => [document.body.textContent, localStorage.getItem('labeler.current'),
+      localStorage.getItem('labeler.templates')].join(''))).not.toContain('synthetic-device');
+    expect(logs.join('')).not.toContain('synthetic-device');
+  });
+});
+
 test('keyboard offsets persist and disconnected preview matches repeat virtual prints and native PNG', async ({ page }) => {
   await page.goto('./');
   await page.locator('#clearBtn').click();
   await page.locator('[data-add=line]').click();
   await page.getByText('Print Calibration', { exact: true }).click();
   const x = page.getByLabel('Horizontal X (mm)'), y = page.getByLabel('Vertical Y (mm)');
+  await expect(x).toHaveValue('0.375');
+  await expect(y).toHaveValue('-0.25');
+  await page.click('#resetCalibration');
   await x.press('ArrowRight'); // Editing an offset must not nudge the selected element.
   const design = () => page.evaluate(() => [snapshot('saved'), document.querySelector('#view').toDataURL()]);
   const original = await design();
@@ -44,7 +122,7 @@ test('keyboard offsets persist and disconnected preview matches repeat virtual p
   expect((await downloadPrint(page)).equals(png)).toBe(true);
 });
 
-test('JSON calibration is optional and imports only on explicit consent for the target stock', async ({ page }) => {
+test('JSON calibration is optional and imports only on explicit consent for the selected profile', async ({ page }) => {
   await page.goto('./');
   await page.getByText('Print Calibration', { exact: true }).click();
   await page.fill('#labelLen', '51');
@@ -84,16 +162,17 @@ test('JSON calibration is optional and imports only on explicit consent for the 
   }
   for (const consent of [false, true]) {
     await load(file);
+    await expect(dialog).toContainText('every label on the D101 profile');
     await expect(apply).not.toBeChecked();
     if (consent) await apply.check();
     await dialog.getByRole('button', { name: 'Import design' }).click();
     await done();
     await expect(page.locator('#labelLen')).toHaveValue('51');
     await expect(page.locator('#offsetX')).toHaveValue(consent ? '-1' : '1');
-    await expect(page.locator('#offsetY')).toHaveValue('0.375');
+    await expect(page.locator('#offsetY')).toHaveValue(consent ? '0.375' : '-0.5');
     await page.selectOption('#labelPreset', '192:12x40');
-    await expect(page.locator('#offsetY')).toHaveValue('-0.5');
-    await expect(page.locator('#offsetX')).toHaveValue('0');
+    await expect(page.locator('#offsetY')).toHaveValue(consent ? '0.375' : '-0.5');
+    await expect(page.locator('#offsetX')).toHaveValue(consent ? '-1' : '1');
   }
   delete file.calibration;
   await load(file);

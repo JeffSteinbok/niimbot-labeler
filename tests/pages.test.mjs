@@ -4,6 +4,19 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 
+test('Pages stages the editor with both calibration modules', () => {
+  const root = mkdtempSync(join(tmpdir(), 'labeler-pages-'));
+  try {
+    const site = join(root, 'site');
+    execFileSync(process.execPath, ['--experimental-vm-modules', '.github/scripts/stage-pages.mjs', site], { stdio: 'pipe' });
+    for (const file of ['app.js', 'calibration.js', 'test-pattern.js']) {
+      expect(readFileSync(join(site, file), 'utf8')).toBe(readFileSync(file, 'utf8'));
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('Pages includes the shared theme and preview but excludes tooling and unrelated styles', () => {
   const root = mkdtempSync(join(tmpdir(), 'labeler-pages-'));
   try {

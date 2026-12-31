@@ -259,7 +259,7 @@
     <section>
       <h2 id="design">Edit a design</h2>
       <p>Add text, an image, a QR code, a line or an icon from the toolbar. Select an item to edit its <b>Properties</b>. On small screens, the label stays in view above the controls as you scroll through them.</p>
-      <p>Dashed blue guides mark the safe area. They sit 1 mm (8 dots) inside the printable rectangle on standard, transparent and custom stock, or inside each circle. Cable flags use the existing margins on each face. The guides never print or appear in the downloaded PNG.</p>
+      <p>Dashed blue guides mark the safe area. They sit 1 mm (8 dots) inside the printable rectangle on standard, transparent and custom stock, or inside each circle. Cable guides sit 0.5 mm (4 dots) inside each flag face. The guides never print or appear in the downloaded PNG.</p>
       <p>Check <b>Border around label</b> to print a rounded, 3-dot border inside each guide. New items, <b>Auto-fit size</b> and <b>Fill label</b> leave room for it. Adding a border keeps saved positions, so check the preview for overlap. You can move items past the guides. For full manual control of text, turn off <b>Auto-fit size</b>.</p>
       <dl>
         <dt>Position</dt>
@@ -299,7 +299,7 @@
         <dt>Import JSON</dt>
         <dd>Save your work first. A valid file replaces the autosaved draft. Your saved templates stay intact until you press <b>Save</b>. Use a new name for a separate copy and check the preview because fonts may differ.</dd>
         <dt>Print offsets</dt>
-        <dd>Import keeps your local calibration by default. If the file includes offsets, check <b>Replace my calibration</b> to use them for the selected model and imported stock. Cancel or press Escape to leave both your draft and calibration unchanged.</dd>
+        <dd>Import keeps your calibration by default. Check <b>Replace calibration</b> only if you want the file’s offsets for every label on the printer or profile shown. Cancel or press Escape to leave both your draft and calibration unchanged.</dd>
         <dt>File limits</dt>
         <dd>Use a version 1 file from this labeler, up to 2 MiB and 100 elements. Remove or shrink large images before exporting. Invalid files leave your work unchanged.</dd>
       </dl>
@@ -315,10 +315,11 @@
       <h2 id="calibration">Print Calibration</h2>
       <p>Choose <b>Printer → Print Calibration → Test Pattern</b> to try a roll without changing your design. Check <b>Print Preview</b>, then press <b>Print</b> for one copy. Hold the arrow upright. The outline follows the safe area on each face, with ticks 1 mm apart.</p>
       <p>Compare the left and right gaps between the outline and the label edge, then compare the top and bottom gaps. Move the print toward the wider gap by half the difference. <b>Back to design</b> restores the original model, label and copy count.</p>
-      <p>If every print is off by the same amount, choose the model and label size, then open <b>Printer → Print Calibration</b>. If the print sits 1 mm too far left and 0.5 mm too low, enter <b>1</b> for X and <b>−0.5</b> for Y.</p>
-      <p>Positive X moves right and positive Y moves down as you read the label upright, even with the orientation flipped. Use the up and down arrow keys to adjust one dot (0.125 mm) at a time, up to 5 mm in either direction. For a D101 with the standard 12 × 40 mm gap roll, the initial offsets are <b>X +0.375 mm</b> and <b>Y −0.25 mm</b>. Other combinations start at zero. Saved settings, including zero, take priority.</p>
+      <p>If the print sits 1 mm too far left and 0.5 mm too low, add <b>1</b> to X and subtract <b>0.5</b> from Y.</p>
+      <p>Positive X moves right and positive Y moves down as you read the label upright, even with the orientation flipped. Use the up and down arrow keys to adjust one dot (0.125 mm) at a time, up to 5 mm in either direction.</p>
       <p>Check <b>Print Preview</b> for clipping. The entire print moves, including borders and both cable faces. The editor shows offsets on the test pattern and keeps your design in place. Reduce the offset if ink falls off the label. A QR code must keep its four-module clear margin before you can preview or print.</p>
-      <p>This browser remembers offsets for each model and stock, including custom sizes, independently of your designs. <b>Reset to zero</b> clears only the current combination.</p>
+      <p>Offsets apply to all label sizes. The D101 profile starts at <b>X +0.375 mm</b> and <b>Y −0.25 mm</b>. The D11 / D110 profile starts at zero. Offline and virtual prints use the selected model’s profile.</p>
+      <p>Connect a printer before adjusting it individually. This browser uses its model profile until you save offsets for that printer. <b>Reset to zero</b> saves zero for both offsets on the printer or profile shown.</p>
     </section>
 
     <section>
