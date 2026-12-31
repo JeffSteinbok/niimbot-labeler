@@ -9,3 +9,8 @@ declare function qrcode(version: number, correction: string): {
   getModuleCount(): number
   isDark(row: number, column: number): boolean
 }
+
+declare namespace qrcode {
+  let stringToBytes: (data: string) => number[]
+  const stringToBytesFuncs: { 'UTF-8': typeof stringToBytes }
+}

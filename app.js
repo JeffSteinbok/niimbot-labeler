@@ -187,21 +187,42 @@ function drawText(ctx, el, clip = true) {
 }
 /** @param {Context} ctx @param {QRElement} el */
 function drawQR(ctx, el) {
+  if (!el.text) return 'Enter a link or text for the QR code.';
+  if (/[\uD800-\uDFFF]/u.test(el.text)) return 'The QR text contains an incomplete Unicode character. Replace it and try again.';
+  if (el.text.length > 1024) return 'QR content exceeds the limit of 1024 characters. Shorten the text.';
   try {
+    // The generator defaults to taking just the low byte of each UTF-16 code unit.
+    qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
     const q = qrcode(0, el.ecc || 'M');
-    q.addData(el.text || ' ');
+    q.addData(el.text);
     q.make();
     const n = q.getModuleCount();
-    const ms = Math.max(1, Math.floor(Math.min(el.w, el.h) / n));
+    // Leave a four-module quiet zone on every side, using whole printer dots.
+    const ms = Math.floor(Math.min(el.w, el.h) / (n + 8));
+    if (ms < 1) return `The QR code needs at least ${n + 8} dots per side. Enlarge it or shorten the text.`;
     const size = ms * n;
     const ox = Math.round(el.x + (el.w - size) / 2), oy = Math.round(el.y + (el.h - size) / 2);
     ctx.fillStyle = '#000';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(ox + c * ms, oy + r * ms, ms, ms);
+    return { q, n, ms, x: ox + ctx.getTransform().e, y: oy };
   } catch (e) {
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
-    ctx.strokeRect(el.x + 1, el.y + 1, el.w - 2, el.h - 2);
-    ctx.beginPath(); ctx.moveTo(el.x, el.y); ctx.lineTo(el.x + el.w, el.y + el.h); ctx.stroke();
+    return 'Cannot encode this QR code. Shorten the text or lower the error correction level.';
   }
+}
+
+// Check the final dots, including borders, other elements and mirrored copies.
+/** @param {Exclude<ReturnType<typeof drawQR>, string>} code */
+function intactQR({ q, n, ms, x, y }) {
+  const margin = 4 * ms, end = n * ms + margin;
+  if (!areas().some(a => x - margin >= a.x && y - margin >= a.y &&
+      x + end <= a.x + a.w && y + end <= a.y + a.h)) return false;
+  const { W } = dims();
+  for (let dy = -margin; dy < end; dy++) for (let dx = -margin; dx < end; dx++) {
+    const r = Math.floor(dy / ms), c = Math.floor(dx / ms);
+    const dark = r >= 0 && r < n && c >= 0 && c < n && q.isDark(r, c);
+    if (Boolean(bits[(y + dy) * W + x + dx]) !== dark) return false;
+  }
+  return true;
 }
 /** @param {Context} ctx @param {ImageElement} el */
 function drawImage(ctx, el) {
@@ -246,23 +267,25 @@ function drawImage(ctx, el) {
 /** @param {Context} ctx @param {EditorElement} el @param {boolean} [clip] */
 function drawElement(ctx, el, clip) {
   if (el.type === 'text') drawText(ctx, el, clip);
-  else if (el.type === 'qr') drawQR(ctx, el);
+  else if (el.type === 'qr') return drawQR(ctx, el);
   else if (el.type === 'image') drawImage(ctx, el);
   else if (el.type === 'line') { ctx.fillStyle = '#000'; ctx.fillRect(el.x, el.y, el.w, el.h); }
 }
 
+let qrEncodingError = '', qrPrintError = '';
 function render() {
   const { W, H } = dims();
+  const codes = [];
   design.width = W; design.height = H;
   dctx.fillStyle = '#fff'; dctx.fillRect(0, 0, W, H);
   for (const el of S.elements) {
-    if (!mirrored()) { drawElement(dctx, el); continue; }
+    if (!mirrored()) { codes.push(drawElement(dctx, el)); continue; }
     // draw on its own face, then again on the other, each clipped at the fold
     for (const face of [faceOf(el), 1 - faceOf(el)]) {
       dctx.save();
       dctx.beginPath(); dctx.rect(face * W / 2, 0, W / 2, H); dctx.clip();
       if (face !== faceOf(el)) dctx.translate(copyShift(el), 0);
-      drawElement(dctx, el);
+      codes.push(drawElement(dctx, el));
       dctx.restore();
     }
   }
@@ -278,6 +301,17 @@ function render() {
     p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = b ? 24 : 255;
   }
   dctx.putImageData(d, 0, 0);
+
+  // An editable template can preserve overlapping elements, but never a failed encoding.
+  qrEncodingError = codes.find(code => typeof code === 'string') || '';
+  qrPrintError = qrEncodingError;
+  if (!qrPrintError && codes.some(code => code && typeof code !== 'string' && !intactQR(code))) {
+    qrPrintError = 'Keep the QR code and its four-module margin inside the label and clear of other elements and borders.';
+  }
+  const warning = control('qrError', HTMLElement);
+  warning.textContent = qrPrintError;
+  warning.hidden = !qrPrintError;
+  printBtn.disabled = previewBtn.disabled = printing || !!qrPrintError;
 
   // view
   drawPreview();
@@ -376,6 +410,7 @@ function drawPreview() {
 //  Bitmap for the print head (rotate label so it runs along the feed)
 // ============================================================================
 function printBitmap() {
+  if (qrPrintError) throw Error(qrPrintError);
   const { W, H, head } = dims();
   const ccw = control('orient', HTMLSelectElement).value === 'ccw';
   // Send only the label's width (whole bytes), not the whole head: niimblue does the same.
@@ -1117,7 +1152,7 @@ connectBtn.onclick = () => Printer.connected ? Printer.disconnect() : connectRea
 let printing = false;
 /** @param {boolean} preview */
 async function send(preview) {
-  if (printing) return;
+  if (printing || qrPrintError) return;
   const progress = control('progress', HTMLElement);
   if (!preview && !sim && !Printer.connected) {
     await connectReal();
@@ -1150,7 +1185,8 @@ async function send(preview) {
     setStatus(lost ? 'The printer disconnected during the print. Reconnect and try again.' : messageOf(e), 'err');
     console.error(e);
   } finally {
-    printing = false; printBtn.disabled = previewBtn.disabled = virtualBtn.disabled = modelSel.disabled = false;
+    printing = virtualBtn.disabled = modelSel.disabled = false;
+    printBtn.disabled = previewBtn.disabled = !!qrPrintError;
   }
 }
 printBtn.onclick = () => send(false);
@@ -1193,6 +1229,7 @@ async function transfer(action) {
 }
 
 download.onclick = () => transfer(async () => {
+  if (qrEncodingError) throw Error(qrEncodingError);
   const file = await writeTemplate(snapshot(name.value.trim() || 'Label'), catalog);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
