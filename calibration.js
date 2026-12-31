@@ -23,9 +23,10 @@ function validOffset(value) {
   return typeof value === 'number' && Math.abs(value) <= LIMIT_MM && Number.isInteger(value * DPMM);
 }
 
-/** @param {number} head @param {Stock} stock */
-export function calibrationKey(head, { label, len, h }) {
-  return `labeler.calibration.${head}.${label ?? 'custom'}.${h}x${len}`;
+// The opaque Web Bluetooth ID belongs only in the local storage key.
+/** @param {number} head @param {string} [deviceId] */
+export function calibrationKey(head, deviceId) {
+  return deviceId ? `labeler.calibration.device.${deviceId}` : `labeler.calibration.profile.${head}`;
 }
 
 /** @param {import('./labels.js').Label | null} def @param {number} full

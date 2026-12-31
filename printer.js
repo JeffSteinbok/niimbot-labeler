@@ -20,7 +20,7 @@ const CHAR    = 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f';
  * }} Characteristic
  * @typedef {{getCharacteristic(id: string): Promise<Characteristic>}} Service
  * @typedef {{connected: boolean, connect(): Promise<{getPrimaryService(id: string): Promise<Service>}>, disconnect(): void}} Gatt
- * @typedef {EventTarget & {name?: string, gatt: Gatt}} Device
+ * @typedef {EventTarget & {id?: string, name?: string, gatt: Gatt}} Device
  * @typedef {{requestDevice(options: {filters: ({services: string[]} | {namePrefix: string})[],
  *   optionalServices: string[]}): Promise<Device>}} BluetoothAdapter
  */

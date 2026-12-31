@@ -288,7 +288,7 @@
       <details id="calibration">
         <summary id="calibrationTitle">Print Calibration</summary>
         <button type="button" id="testPattern" aria-pressed="false" aria-controls="view patternInfo">Test Pattern</button>
-        <p class="muted" id="offsetHint">Adjust the print for this model and label size. Each step moves one dot (0.125 mm). Check Print Preview.</p>
+        <p class="muted" id="offsetHint"></p>
         <div class="grid2">
           <div><label for="offsetX">Horizontal X (mm)</label>
             <input type="number" id="offsetX" required aria-describedby="xDirection offsetHint offsetError">
@@ -383,7 +383,7 @@
 <dialog id="importCalibration" class="prompt" aria-labelledby="importTitle" aria-describedby="importHint">
   <h2 id="importTitle">Import design</h2>
   <p id="importHint"></p>
-  <label class="check"><input type="checkbox" id="applyCalibration">Replace my calibration with the file’s offsets</label>
+  <label class="check"><input type="checkbox" id="applyCalibration">Replace calibration for all labels on this printer or profile</label>
   <form method="dialog" style="margin-top:16px">
     <button value="cancel">Cancel</button>
     <button value="import" class="primary" autofocus>Import design</button>

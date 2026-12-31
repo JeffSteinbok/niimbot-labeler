@@ -510,17 +510,29 @@ function setOffsets(value) {
   offsetError.textContent = '';
 }
 
+const deviceId = () => Printer.connected ? Printer.device?.id : undefined;
+const calibrationScope = () => deviceId() ? 'this connected printer' : `the ${printerFor(currentHead()).name} profile`;
 function loadCalibration() {
-  const saved = localStorage.getItem(calibrationKey(currentHead(), stock()));
-  const initial = currentHead() === 192 && stock().label === '12x40' ? { xMm: .375, yMm: -.25 } : zero;
+  const id = deviceId(), profile = calibrationKey(currentHead());
+  const override = id ? localStorage.getItem(calibrationKey(currentHead(), id)) : null;
+  const saved = override ?? localStorage.getItem(profile);
+  const initial = currentHead() === 192 ? { xMm: .375, yMm: -.25 } : zero;
   try { setOffsets(saved === null ? initial : parseCalibration(JSON.parse(saved))); }
   catch { setOffsets(zero); }
+  control('offsetHint', HTMLElement).textContent =
+    `Changes apply to every label on ${calibrationScope()}. Each step moves one dot (0.125 mm). Check Print Preview.`;
+}
+
+/** @param {Calibration} offsets */
+function storeCalibration(offsets) {
+  try { localStorage.setItem(calibrationKey(currentHead(), deviceId()), JSON.stringify(offsets)); }
+  catch { throw Error('Unable to save print calibration in this browser.'); }
 }
 
 function editCalibration() {
   try {
     const next = parseCalibration({ xMm: offsetX.valueAsNumber, yMm: offsetY.valueAsNumber });
-    localStorage.setItem(calibrationKey(currentHead(), stock()), JSON.stringify(next));
+    storeCalibration(next);
     calibration = next;
     offsetError.textContent = '';
   } catch (error) {
@@ -966,7 +978,6 @@ presetSel.innerHTML = PRINTERS.map(p => `<optgroup label="${p.name}">` +
 
 // Select the current label, under the current printer when that printer lists it.
 function syncPicker() {
-  loadCalibration();
   const { label } = stock();
   const values = [...presetSel.options].map(o => o.value);
   presetSel.value = values.find(v => v === `${currentHead()}:${label}`) ||
@@ -996,13 +1007,14 @@ function syncSizeInputs(len = S.len, h = S.h) {
 /** @param {number|string} head */
 function selectPrinter(head) {
   modelSel.value = String(head);
+  loadCalibration();
   if (!pattern) localStorage.setItem('labeler.model', String(head));
   if (!localStorage.getItem('labeler.protocol')) control('protocol', HTMLSelectElement).value = printerFor(+head).protocol;
   if (sim) showConnection();
 }
 presetSel.onchange = () => {
   if (printing) { syncPicker(); return; }
-  if (presetSel.value === 'custom') { stock().label = null; loadCalibration(); buildProps(); render(); return; }
+  if (presetSel.value === 'custom') { stock().label = null; buildProps(); render(); return; }
   const [head, id] = presetSel.value.split(':');
   if (+head !== currentHead()) selectPrinter(head);
   const l = LABELS.find(l => l.id === id);
@@ -1457,6 +1469,7 @@ Printer.onDisconnected = onDisconnected;
 function onDisconnected(printer) {
   if (printer === sim) sim = null;
   else if (printer !== Printer) return;   // a preview's throwaway printer
+  if (printer === Printer) { loadCalibration(); updatePrintRaster(); }
   showConnection('Disconnected');
 }
 
@@ -1471,7 +1484,11 @@ async function toggleConnection(virtual) {
     (sim || Printer).disconnect();
     setStatus('Connecting…', 'busy');
     if (virtual) sim = await newVirtualPrinter();
-    else await Printer.connect();
+    else {
+      await Printer.connect();
+      loadCalibration();
+      updatePrintRaster();
+    }
     showConnection();
   } catch (e) {
     if (e instanceof Error && e.name === 'NotFoundError') showConnection();
@@ -1612,6 +1629,7 @@ for (const [k, id] of [['labeler.model', 'model'], ['labeler.protocol', 'protoco
   const v = localStorage.getItem(k); if (v) control(id, HTMLSelectElement).value = v;
 }
 if (!localStorage.getItem('labeler.protocol')) control('protocol', HTMLSelectElement).value = printerFor(currentHead()).protocol;
+loadCalibration();
 setupRollLookup();
 listTemplates();
 const saved = JSON.parse(localStorage.getItem('labeler.current') || 'null');
@@ -1659,14 +1677,14 @@ download.onclick = () => transfer(async () => {
   report(`Exported the current design${offsets ? ' with print offsets' : ''}. Check the file before sharing.`);
 });
 
-/** @param {import('./calibration.js').Stock} stock @param {Calibration} offsets */
-async function chooseCalibration(stock, offsets) {
+/** @param {Calibration} offsets */
+async function chooseCalibration(offsets) {
   const dialog = control('importCalibration', HTMLDialogElement);
   const apply = control('applyCalibration', HTMLInputElement);
   apply.checked = false;
   dialog.returnValue = '';
   control('importHint', HTMLElement).textContent =
-    `This file includes X ${offsets.xMm} mm and Y ${offsets.yMm} mm. By default, the ${printerFor(currentHead()).name} keeps its local offsets for ${stock.h} × ${stock.len} mm stock.`;
+    `This file includes X ${offsets.xMm} mm and Y ${offsets.yMm} mm. Keep your settings or apply these offsets to every label on ${calibrationScope()} in this browser.`;
   dialog.showModal();
   await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
   return dialog.returnValue !== 'import' ? 'cancel' : apply.checked ? 'apply' : 'keep';
@@ -1680,16 +1698,22 @@ picker.onchange = () => {
   transfer(async () => {
     const state = () => JSON.stringify([snapshot(name.value), currentHead(), offsetX.value, offsetY.value]);
     const before = state();
+    const target = deviceId();
     const checkUnchanged = () => {
-      if (before !== state() || printing || pattern) throw Error('The design changed or a print is running. Try importing again.');
+      if (before !== state() || target !== deviceId() || connecting || printing || pattern) {
+        throw Error('The design or printer changed, or a print is running. Try importing again.');
+      }
     };
     const { design, images, calibration } = await readTemplate(file, catalog);
     checkUnchanged();
     if (calibration) {
-      const choice = await chooseCalibration(design, calibration);
+      const choice = await chooseCalibration(calibration);
       if (choice === 'cancel') { report('Import cancelled.'); return; }
       checkUnchanged();
-      if (choice === 'apply') localStorage.setItem(calibrationKey(currentHead(), design), JSON.stringify(calibration));
+      if (choice === 'apply') {
+        storeCalibration(calibration);
+        setOffsets(calibration);
+      }
     }
     imgCache.clear();
     images.forEach((image, src) => imgCache.set(src, image));
