@@ -22,6 +22,7 @@
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32">
 <link rel="icon" type="image/png" sizes="150x150" href="assets/js-logo.png">
 <link rel="apple-touch-icon" href="assets/js-logo.png">
+<link rel="stylesheet" href="theme.css">
 <style>
   :root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: #1c1c1a; background: #f4f4f1; }
   body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; line-height: 1.55; font-size: 15px; }
@@ -30,11 +31,7 @@
   /* Frame the wordmark inside the supplied image's uneven white margins. */
   header h1 img { width: 94px; height: 39px; object-fit: cover; object-position: 10% center; margin: -10px 0 -6px; }
   header a { font-size: 13px; }
-  header a, footer .credit a { color: inherit; text-underline-offset: 2px; }
-  header a:hover, footer .credit a:hover { text-decoration-thickness: 2px; }
-  header a:focus-visible, footer .credit a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   main {
-    --red: #af2824;
     --rule: #e5e5e2;
     flex: 1;
     overflow: auto;
@@ -43,8 +40,8 @@
     color: #41413e;
     container-type: size;
   }
-  main:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
-  main :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+  main:focus-visible { outline-offset: -2px; }
+  main :focus-visible { outline-offset: 3px; }
   main .guide {
     display: grid;
     grid-template-columns: 208px minmax(0, 1fr);
@@ -54,8 +51,7 @@
     padding: 40px 32px;
     overflow-wrap: anywhere;
   }
-  main a { color: var(--red); text-underline-offset: 3px; }
-  main a:hover { text-decoration-thickness: 2px; }
+  main a { color: var(--accent-strong); text-underline-offset: 3px; }
   main nav {
     align-self: start;
     position: sticky;
@@ -86,9 +82,9 @@
   }
   main nav a:hover { background: #f5f5f3; }
   main nav a[aria-current] {
-    background: #fff1ef;
-    border-color: #ff5149;
-    color: var(--red);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-strong);
     font-weight: 650;
   }
   main nav hr { margin: 12px; border: 0; border-top: 1px solid var(--rule); }
@@ -114,8 +110,8 @@
     line-height: 26px;
     border-radius: 50%;
     text-align: center;
-    background: #ffeae7;
-    color: var(--red);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
     font-size: 14px;
     font-weight: 650;
   }
@@ -140,13 +136,13 @@
     flex: none;
     width: 7px;
     height: 7px;
-    color: var(--red);
+    color: var(--accent-strong);
     border: solid currentColor;
     border-width: 0 2px 2px 0;
     transform: translateY(-2px) rotate(45deg);
   }
   main details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
-  main summary:hover, main details[open] > summary { color: var(--red); }
+  main summary:hover, main details[open] > summary { color: var(--accent-strong); }
   main details p { margin: -4px 24px 14px 0; }
   main .return { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; margin-top: 24px; }
   @container (max-height: 590px) {
@@ -210,7 +206,7 @@
     <section>
       <svg class="sample" viewBox="0 0 210 78" aria-hidden="true">
         <path d="M1 17V7h60m45 0h55v10m4 5h20v12m0 28v9h-20" fill="none" stroke="#db7770"/>
-        <g fill="#af2824" font-size="11" text-anchor="middle" font-weight="550">
+        <g fill="var(--accent-strong)" font-size="11" text-anchor="middle" font-weight="550">
           <text x="83" y="11">40 mm</text><text x="185" y="51">12 mm</text>
         </g>
         <rect x="1" y="22" width="160" height="49" rx="7" fill="white" stroke="#aaa9a3"/>
