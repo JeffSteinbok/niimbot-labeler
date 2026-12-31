@@ -8,9 +8,9 @@ test('Help matches the initial line and a single quarter turn', async ({ page })
   await page.locator('#clearBtn').click();
   await page.locator('[data-add=line]').click();
   const dimensions = () => page.locator('#prop-w, #prop-h').evaluateAll(inputs => inputs.map(i => i.valueAsNumber));
-  expect(await dimensions()).toEqual([2, 84]);
+  expect(await dimensions()).toEqual([2, 74]);
   await page.locator('#turnBtn').click();
-  expect(await dimensions()).toEqual([84, 2]);
+  expect(await dimensions()).toEqual([74, 2]);
 });
 
 async function expectPinnedFrame(page) {
@@ -137,7 +137,7 @@ test('moving a selected item keeps the lower Properties controls in place', asyn
   await page.mouse.down();
   await page.mouse.move(x, y + 12);
   await page.mouse.up();
-  await expect(page.locator('#prop-y')).not.toHaveValue('4');
+  await expect(page.locator('#prop-y')).not.toHaveValue('11');
   expect(await workspace.evaluate(el => el.scrollTop)).toBe(start);
   await expect(page.locator('#frontBtn')).toBeInViewport({ ratio: 1 });
 });

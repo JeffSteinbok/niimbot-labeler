@@ -181,6 +181,14 @@ test('starter layouts fit and preserve Name + phone while retired names remain v
   for (const t of window.STARTERS) {
     window.loadDesign(t);
     expect(window.clippedElements(), t.name).toEqual([]);
+    expect($('#qrError').hidden, t.name).toBe(true);
+    const { width, height } = window.design;
+    expect(window.bits.every((b, i) => {
+      if (!b) return true;
+      const x = i % width, y = Math.floor(i / width);
+      return t.mirror ? x % 296 >= 12 && x % 296 < 284 && y >= 6 && y < 94
+        : x >= 8 && x < width - 8 && y >= 8 && y < height - 8;
+    }), t.name).toBe(true);
   }
   for (const name of ['Warning', 'Name tag']) {
     expect(names).not.toContain(name);
@@ -193,6 +201,81 @@ test('starter layouts fit and preserve Name + phone while retired names remain v
   }
   click('#tplList [data-del="0"]');
   expect(JSON.parse(localStorage.getItem('labeler.templates')).map(t => t.name)).toEqual(['Warning']);
+});
+
+test('every stock shows blue guides on a blank design without sending a single dot', () => {
+  const view = $('#view');
+  for (const stock of [...LABELS, { id: null, len: 10, h: 4 }, { id: null, len: 200, h: 30 }]) {
+    window.loadDesign({ ...stock, label: stock.id, elements: [] });
+    const pixels = view.getContext('2d').getImageData(0, 0, view.width, view.height).data;
+    expect(pixels.some((v, i) => i % 4 === 2 && v > pixels[i - 2] + 35), stock.id).toBe(true);
+    expect(window.printBitmap().rows.every(row => !row.some(Boolean)), stock.id).toBe(true);
+  }
+});
+
+test.each([
+  ['192:12x40', 320, 96], ['96:clear-14x25', 200, 96], ['192:25x25', 200, 192],
+  ['custom', 80, 32],
+])('%s keeps a rounded border inside the printable margin and fits new items', (stock, W, H) => {
+  if (stock === 'custom') window.loadDesign({ label: null, len: 10, h: 4, elements: [] });
+  else preset(stock);
+  click('#border');
+  const border = window.bits;
+  expect(border.every((b, i) => !b || (i % W >= 8 && i % W < W - 8 &&
+    i >= 8 * W && i < (H - 8) * W))).toBe(true);
+  expect(border[8 * W + 8]).toBe(0);
+  expect(border[10 * W + 10]).toBe(1);
+  expect([...border.slice(W * H / 2 + 7, W * H / 2 + 12)]).toEqual([0, 1, 1, 1, 0]);
+  for (const selector of ['#addText', '[data-add=line]', '[data-add=qr]', '[data-icon]']) {
+    click('#clearBtn');
+    click(selector);
+    const check = () => {
+      const { x, y, w, h } = window.S.elements[0];
+      expect(x >= 13 && y >= 13 && w > 0 && h > 0 && x + w <= W - 13 && y + h <= H - 13).toBe(true);
+    };
+    check();
+    if ($('#fillBtn')) { click('#fillBtn'); check(); }
+    if (selector === '[data-add=qr]') expect($('#qrError').hidden).toBe(H >= 96);
+  }
+});
+
+test.each(['192:round-20', '96:round-14x28'])('%s prints only the three-dot ring inside each guide', async stock => {
+  preset(stock);
+  click('#border');
+  const { W, full, dots, def } = await window.previewPrint();
+  const { at, d } = def.circles;
+  expect(dots.every((b, i) => {
+    const x = i % W + .5, y = Math.floor(i / W) + .5;
+    const r = Math.min(...at.map(cx => Math.hypot(x - cx * 8, y - full / 2)));
+    return Boolean(b) === (r <= d * 4 - 8 && r > d * 4 - 11);
+  })).toBe(true);
+});
+
+test.each(['cw', 'ccw'])('cable borders use the original inset faces with a blank fold and tail, %s', async orientation => {
+  preset('192:cable-12.5x109');
+  change('#orient', orientation);
+  click('#border');
+  const { dots, W, warnings } = await window.previewPrint();
+  expect(W).toBe(592);
+  expect(warnings).toEqual([]);
+  expect(dots.every((b, i) => b === dots[i - i % W + (i + 296) % W])).toBe(true);
+  expect(dots[6 * W + 12]).toBe(0);
+  expect(dots[6 * W + 20]).toBe(1);
+  expect([...dots.slice(50 * W + 11, 50 * W + 16)]).toEqual([0, 1, 1, 1, 0]);
+  expect(dots.every((b, i) => !b || (i % 296 >= 12 && i % 296 < 284))).toBe(true);
+});
+
+test('auto-fit respects a toggled border without rewriting the saved box or restricting manual placement', () => {
+  const text = { type: 'text', x: 0, y: 0, w: 320, h: 96, text: 'A', invert: true };
+  window.loadDesign({ ...empty, elements: [text] });
+  const saved = window.snapshot('Original').elements;
+  expect(window.bits[11 * 320 + 24]).toBe(1);
+  click('#border');
+  expect(window.snapshot('Original').elements).toEqual(saved);
+  expect(window.bits[11 * 320 + 24]).toBe(0);
+  expect(window.bits[13 * 320 + 13]).toBe(1);
+  window.loadDesign({ ...empty, elements: [{ ...text, auto: false }] });
+  expect(window.bits[0]).toBe(1);
 });
 
 test.each(['cw', 'ccw'])('%s rotates asymmetric corner dots and centres 100 dots in 13 bytes', orientation => {
@@ -272,7 +355,7 @@ test('round stock inscribes a square QR code and warns about ink outside the cir
   expect($('[data-k=h]').value).toBe('44');
   input('[data-k=x]', 140);
   click('#fillBtn');
-  expect(window.S.elements[0]).toMatchObject({ x: 133, y: 21, w: 70, h: 70 });
+  expect(window.S.elements[0]).toMatchObject({ x: 140, y: 28, w: 56, h: 56 });
   expect($('#qrError').hidden).toBe(true);
   input('[data-k=x]', 0);
   input('[data-k=y]', 0);
@@ -394,7 +477,7 @@ test('text on mirrored flags avoids the occupied portion of either face', () => 
 test('a narrow free row fits a smaller text box and a full label waits for confirmation', () => {
   window.loadDesign({ ...empty, elements: [line(0, 0, 320, 70)] });
   click('[data-add=text]');
-  expect(window.S.elements[1]).toMatchObject({ y: 72, h: 16 });
+  expect(window.S.elements[1]).toMatchObject({ y: 72, h: 12 });
   click('#undoText');
   window.loadDesign({ ...empty, elements: [line(0, 0, 320, 96)] });
   click('[data-add=text]');
@@ -458,16 +541,16 @@ test('dragging moves and resizes the selected item, preserving line thickness an
   }
   click('[data-add=line]');
   const divider = window.S.elements[0];
-  drag(225, 40, -10, 2);
-  expect(divider).toMatchObject({ x: 214, y: 8 });
-  drag(216, 92, 10, -20);
-  expect(divider).toMatchObject({ w: 2, h: 64 });
+  drag(221, 40, -10, 2);
+  expect(divider).toMatchObject({ x: 210, y: 13 });
+  drag(212, 87, 10, -20);
+  expect(divider).toMatchObject({ w: 2, h: 54 });
   click('#turnBtn');
-  drag(divider.x + 64, divider.y + 2, 12, 10);
-  expect(divider).toMatchObject({ w: 76, h: 2 });
+  drag(divider.x + 54, divider.y + 2, 12, 10);
+  expect(divider).toMatchObject({ w: 66, h: 2 });
   click('[data-add=qr]');
-  drag(94, 94, -10, -20);
-  expect(window.S.elements[1]).toMatchObject({ w: 82, h: 82 });
+  drag(85, 85, -10, -20);
+  expect(window.S.elements[1]).toMatchObject({ w: 64, h: 64 });
   drag(300, 50, 0, 0);
   expect(window.S.sel).toBeNull();
 });
@@ -491,6 +574,11 @@ test('dithering and inversion survive a JSON export and reimport with the decode
   click('[data-add=image]');
   chooseFile('#fileIn', icon);
   await vi.waitFor(() => expect(window.bits.some(Boolean)).toBe(true));
+  expect(window.S.elements[0]).toMatchObject({ x: 11, y: 11, w: 111, h: 74 });
+  click('#border');
+  click('#fillBtn');
+  expect(window.S.elements[0]).toMatchObject({ x: 13, y: 13, w: 294, h: 70 });
+  click('#border');
   input('[data-k=threshold]', 150);
   click('[data-k=dither]');
   click('[data-k=invert]');

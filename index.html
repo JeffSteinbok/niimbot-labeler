@@ -309,7 +309,7 @@
       </div>
       <div class="stage" id="stage"><canvas id="view"></canvas></div>
       <p id="qrError" class="warn" role="alert" tabindex="-1" hidden></p>
-      <p class="hint">Drag to move, and drag the corner handle to resize. Arrow keys nudge (hold Shift for bigger steps). Type <b>{date}</b> in any text to insert today's date. The white area of the preview is what will print.</p>
+      <p class="hint">Dashed blue guides mark the safe area and won’t print. Drag to move or pull the corner to resize. Arrow keys nudge (hold Shift for bigger steps). Type <b>{date}</b> for today’s date.</p>
     </section>
 
     <aside class="right">
@@ -354,7 +354,7 @@
   <p class="muted">No label was printed. This preview was rebuilt from the packets that would go to the printer.</p>
   <ul id="jobWarnings"></ul>
   <canvas id="bigView"></canvas>
-  <p class="muted">Green: printable area. Blue: label faces. Red shading: cannot print. Tan: backing paper (gap size is illustrative).</p>
+  <p class="muted">Green marks the printable area. Dashed blue guides show the safe area. Red shading won’t print. Tan shows the backing paper (gap size is illustrative).</p>
   <h2>Actual size</h2>
   <canvas id="trueView"></canvas>
   <div class="ruler"><div id="ruler"></div><span class="muted">Adjust until this bar measures 5 cm</span><input type="range" id="trueScale" min="60" max="180" aria-label="Actual size calibration"></div>
