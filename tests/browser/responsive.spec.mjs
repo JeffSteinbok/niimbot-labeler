@@ -158,7 +158,7 @@ test('print controls stay above the footer on a short desktop', async ({ page })
     const control = page.locator(id);
     await expect(control).toBeFocused();
     await expect(control).toBeInViewport({ ratio: 1 });
-    expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(36);
+    expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(40);
   }
   await expectPinnedFrame(page);
 });
@@ -182,8 +182,9 @@ test('moving a selected item keeps the lower Properties controls in place', asyn
   await expect(page.locator('#frontBtn')).toBeInViewport({ ratio: 1 });
 });
 
-for (const [width, height, fontSize = '100%'] of [
-  [1280, 800], [901, 480], [320, 568], [568, 320], [320, 568, '200%'],
+for (const [width, height, maxBarHeight, fontSize = '100%'] of [
+  [1280, 800, 60], [1024, 620, 90], [901, 480, 130], [320, 568, 130], [568, 320, 90],
+  [1280, 800, 120, '200%'], [320, 568, 180, '200%'],
 ]) {
   test(`print progress keeps the editor still at ${width} × ${height}, ${fontSize} text`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -202,6 +203,25 @@ for (const [width, height, fontSize = '100%'] of [
     })));
     await expect(progress).toHaveRole('status');
     await expect(progress).toBeEmpty();
+    await expect(page.locator('#copies')).toHaveAccessibleName('Copies');
+    await expect(page.locator('#density')).toHaveAccessibleName('Darkness');
+    expect((await page.locator('.printbar').boundingBox()).height).toBeLessThanOrEqual(maxBarHeight);
+    for (const id of ['copies', 'density', 'previewBtn', 'printBtn']) {
+      const box = await page.locator('#' + id).boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(40);
+      if (id === 'copies' || id === 'density') {
+        const label = await page.locator(`label[for="${id}"]`).boundingBox();
+        expect(label.x + label.width).toBeLessThanOrEqual(box.x);
+        expect(label.y).toBeGreaterThanOrEqual(box.y);
+        expect(label.y + label.height).toBeLessThanOrEqual(box.y + box.height);
+      }
+    }
+    if (width === 1280) {
+      const status = await progress.boundingBox();
+      const density = await page.locator('#density').boundingBox();
+      expect(status.x).toBeGreaterThanOrEqual(density.x + density.width);
+      expect(status.x + status.width).toBeLessThanOrEqual((await page.locator('#previewBtn').boundingBox()).x);
+    }
     const before = await geometry();
     await print.click();
     await expect(progress).toHaveText(/^Preparing… \d+%$/);
@@ -230,6 +250,7 @@ test('a narrow print bar gives invalid copies a full row and keeps the actions r
   await expect(copies).toBeFocused();
   const warning = page.locator('#copiesWarn');
   await expect(warning).toBeVisible();
+  await expect(warning).toHaveRole('alert');
   const actions = await page.locator('.print-actions').boundingBox();
   const bounds = await warning.boundingBox();
   expect(bounds.width).toBe(actions.width);
