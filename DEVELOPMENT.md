@@ -13,14 +13,17 @@ Web Bluetooth only exists in a secure context, so printing needs the page to com
 | File | Contents |
 |---|---|
 | `index.html` | The whole app: styles, markup, printer protocol, virtual printer, design canvas |
+| `help.html` | Usage instructions, linked from the app header. Update it when a feature changes |
 | `labels.js` | Printer and label catalog |
-| `qrcode.js` | Third-party QR encoder |
+| `qrcode.js` | QR Code Generator for JavaScript by Kazuhiko Arase (MIT; its notice is kept in the file) |
 | `check.html` | Print checks that run in the browser |
 | `.github/` | CI workflow and the script that runs `check.html` headlessly |
 | `favicon.ico`, `assets/` | Icons |
 | `start.command` | Local server launcher |
 
 ## How printing works
+
+[niimbluelib](https://github.com/MultiMote/niimbluelib) (MIT) is the protocol reference.
 
 The printer is a Bluetooth LE device with one characteristic for commands and notifications. A packet is `55 55`, command, length, data, XOR checksum, `AA AA`.
 

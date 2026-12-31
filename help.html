@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labeler help</title>
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32">
+<link rel="icon" type="image/png" sizes="150x150" href="assets/js-logo.png">
+<link rel="apple-touch-icon" href="assets/js-logo.png">
+<style>
+  :root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: #1c1c1a; background: #f4f4f1; }
+  body { margin: 0; line-height: 1.55; font-size: 15px; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #e2e2dc; }
+  h1 { font-size: 17px; margin: 0; flex: 1; }
+  main { max-width: 720px; margin: 0 auto; padding: 8px 20px 32px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; }
+  h3 { font-size: 15px; margin: 18px 0 4px; }
+  a { color: #2f5bea; }
+  nav ul { columns: 2; padding-left: 18px; }
+  footer { padding: 8px 20px; text-align: center; font-size: 11px; color: #6d6d68; background: #fff; border-top: 1px solid #e2e2dc; }
+</style>
+</head>
+<body>
+<header><h1>Labeler help</h1><a href="./">Back to the labeler</a></header>
+<main>
+<nav aria-label="Contents"><ul>
+  <li><a href="#browser">Browser requirements</a></li>
+  <li><a href="#connect">Connecting</a></li>
+  <li><a href="#choose">Printer and label type</a></li>
+  <li><a href="#design">Designing</a></li>
+  <li><a href="#types">Each label type</a></li>
+  <li><a href="#templates">Templates</a></li>
+  <li><a href="#print">Printing and copies</a></li>
+  <li><a href="#virtual">Virtual printer</a></li>
+  <li><a href="#trouble">Troubleshooting</a></li>
+  <li><a href="#privacy">Privacy and credits</a></li>
+</ul></nav>
+
+<h2 id="browser">Browser requirements</h2>
+<p>Printing uses Web Bluetooth, so use Google Chrome or Microsoft Edge on a computer or Android. Safari, and every browser on iPhone and iPad, can't print. You can still design labels there. The page must come from <code>https://</code> or <code>localhost</code>.</p>
+
+<h2 id="connect">Connecting the printer</h2>
+<ol>
+  <li>Turn the printer on. If the NIIMBOT phone app is connected to it, close that first.</li>
+  <li>Press <b>Connect printer</b> and pick your printer in the browser's list. There is no need to pair it in your computer's Bluetooth settings.</li>
+  <li>The pill at the top shows the printer's name. Press <b>Disconnect</b> when you're done.</li>
+</ol>
+<p>Pressing <b>Print</b> while not connected asks you to connect first.</p>
+
+<h2 id="choose">Choosing the printer and label type</h2>
+<p>Choose your model under <b>Printer</b>: D101 (prints up to 24&nbsp;mm wide) or D11 / D110 (up to 12&nbsp;mm wide). The app doesn't detect the model, so pick it yourself.</p>
+<p>Choose your roll under <b>Label</b>, or enter a custom length and height in millimetres. Height is the width across the printer; length runs along the feed. The preview shows the label's outline and shades anything the printer can't print. Where the NIIMBOT app's name and ID for the stock are known, they appear under the list.</p>
+
+<h2 id="design">Designing</h2>
+<ul>
+  <li>Add text, images, QR codes, lines and icons from the toolbar, then click one to change its properties.</li>
+  <li>Drag to move and drag the corner handle to resize. Arrow keys nudge; hold Shift for bigger steps. Delete removes the selected item.</li>
+  <li>Each text block has its own font, size, bold, italic, white-on-black and alignment. <b>Auto-fit size</b> makes the text as large as its box allows. Press Enter for more lines.</li>
+  <li>Type <code>{date}</code> in text to print today's date.</li>
+  <li>Images print in black and white. Adjust <b>Threshold</b>, or turn on <b>Dither</b> for photos.</li>
+  <li>For a vertical rule, add a line and press <b>Turn 90°</b>. Its shorter side is the thickness.</li>
+</ul>
+
+<h2 id="types">Designing each label type</h2>
+<h3>Rectangle</h3>
+<p>Design across the whole preview. The <b>Name + phone</b> and <b>Appliance info</b> starters show a two-line label and a two-column info label on 12 × 40&nbsp;mm stock.</p>
+<h3>Cable flag</h3>
+<p>A cable label has two faces that fold back to back around the cable, followed by a tail that wraps the cable and isn't printed. With <b>Same on both faces</b> ticked, type your text once on one face and it prints on both. Untick it to design each face separately. Try the <b>Cable flag</b> starter.</p>
+<h3>Round</h3>
+<p>Keep your design inside the circle outlines; some rolls have two circles per label.</p>
+<h3>Transparent</h3>
+<p>Choose a transparent roll from the list so the printer is told to find the gaps correctly.</p>
+
+<h2 id="templates">Templates</h2>
+<p>Type a name under <b>Templates</b> and press <b>Save</b>. Saving again with the same name replaces it. Click a template or starter to load it, and ✕ to delete one of yours. Templates are saved in this browser for this site only; clearing the site's data deletes them. The current design is also restored when you come back.</p>
+
+<h2 id="print">Printing and copies</h2>
+<p>Set <b>Copies</b> (1 to 99) and <b>Darkness</b>, then press <b>Print</b>. Progress shows below. <b>Preview print</b> shows exactly what would be sent, without printing.</p>
+
+<h2 id="virtual">Virtual printer</h2>
+<p>Press <b>Virtual printer</b> to try everything without a printer or labels. It stands in for the model you chose, and a striped bar reminds you that nothing is printed on paper. After each print it shows the label enlarged and at actual size, warns about anything that would be cut off, and lets you download a PNG. Move the slider until the bar under the actual-size view measures 5&nbsp;cm on your screen.</p>
+<p>Use <b>Simulate</b> to see how failures look: a disconnect, no paper, wrong label, lid open, low battery, slow or dropped replies, or a dropped row packet. Press <b>Disconnect virtual</b> to leave.</p>
+
+<h2 id="trouble">Troubleshooting</h2>
+<ul>
+  <li><b>The printer isn't in the list:</b> check it's on and charged, and that no phone app is connected to it.</li>
+  <li><b>Nothing prints:</b> under <b>Printer → Troubleshooting</b>, try the other protocol.</li>
+  <li><b>Upside down:</b> change <b>Orientation</b> in the same place.</li>
+  <li><b>Printer error code 1, 2, 3 or 16:</b> usually lid open, no paper, low battery or wrong label. Check those, then print again.</li>
+  <li><b>Disconnected during a print:</b> move closer, press <b>Connect printer</b> and print again.</li>
+  <li><b>Text is cut off:</b> turn on <b>Auto-fit size</b> or make the box bigger. <b>Preview print</b> lists what would be lost.</li>
+</ul>
+
+<h2 id="privacy">Privacy and credits</h2>
+<p>There is no account and no server. Designs, settings and templates stay in your browser, and printing goes directly from the browser to the printer.</p>
+<p>QR codes use <a href="qrcode.js">QR Code Generator for JavaScript</a> by Kazuhiko Arase (MIT). The printer protocol follows <a href="https://github.com/MultiMote/niimbluelib" target="_blank" rel="noopener">niimbluelib</a>. <a href="https://github.com/JeffSteinbok/niimbot-labeler" target="_blank" rel="noopener">Source and issues on GitHub</a>.</p>
+</main>
+<footer>Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.</footer>
+</body>
+</html>
