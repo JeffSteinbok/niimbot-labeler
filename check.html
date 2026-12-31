@@ -2,11 +2,12 @@
 <meta charset="utf-8">
 <title>Labeler print check</title>
 <pre id="out">Running… keep this tab visible.</pre>
-<p>Bitmap rebuilt from the packets (leading edge on the left):</p>
+<p>Label rebuilt by the virtual printer from the packets:</p>
 <canvas id="bitmap" width="592" height="100" style="border:1px solid #999"></canvas>
+<footer style="margin-top:24px;font:11px system-ui;color:#6d6d68">Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.</footer>
 <script>
-// Prints the sample cable label from index.html to a fake printer, rebuilds the bitmap from the
-// packets it sends, and checks that every dot lands on a flag face. The app runs with empty in-memory
+// Prints the samples from index.html on its virtual printer (the real connect and print code, with
+// the label rebuilt from the packets) and checks the result. The app runs with empty in-memory
 // storage, so saved templates and settings are never read or written.
 const memoryStorage = `<script>Object.defineProperty(window, 'localStorage', { value: {
   data: {}, getItem(k) { return k in this.data ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); } } });<\/script>`;
@@ -29,11 +30,6 @@ function shapes(dots) {
   }
   return n;
 }
-function draw(dots) {
-  const c = document.getElementById('bitmap'), g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = '#000'; dots.forEach(([x, y]) => g.fillRect(x, y, 1, 1));
-}
 (async () => {
   const frame = document.createElement('iframe');
   frame.style.cssText = 'width:1100px;height:800px;visibility:hidden';
@@ -43,50 +39,95 @@ function draw(dots) {
     const html = await (await fetch('index.html', { cache: 'no-store' })).text();
     await new Promise(r => { frame.onload = r; frame.srcdoc = html.replace('<head>', '<head>' + memoryStorage); document.body.append(frame); });
     const app = frame.contentWindow.eval.bind(frame.contentWindow);
-    const sent = [];
-    frame.contentWindow.fakeWrite = async bytes => sent.push(Array.from(bytes));
-    app(`Printer.write = fakeWrite;
-         Printer.tx = async (cmd, data) => { await Printer.write(Printer.packet(cmd, data));
-           return { cmd: 0, data: cmd === 0xA3 ? [0, 1] : [1] }; };
-         selectPrinter(192);
-         loadDesign(STARTERS.find(t => t.label === 'cable-12.5x109'));`);
+    app(`selectPrinter(192); loadDesign(STARTERS.find(t => t.name === 'Cable flag'));`);
 
     for (const orient of ['cw', 'ccw']) {
-      sent.length = 0;
-      app(`document.getElementById('orient').value = '${orient}'; render();`);
-      await app(`Printer.printBitmap(printBitmap(), { density: 2, copies: 1, protocol: 'v2', labelType: 1 })`);
+      app(`document.getElementById('orient').value = '${orient}';`);
+      const r = await app(`previewPrint()`);
+      check(r.job.raster.length === 592 && r.job.cols === 104, `${orient}: page is ${r.job.raster.length} rows × ${r.job.cols} dots (expect 592 × 104)`);
+      check(!r.warnings.length, `${orient}: no warnings ${r.warnings.join(' ')}`);
 
-      const page = sent.find(p => p[2] === 0x13).slice(4, -3);
-      const rows = page[0] << 8 | page[1], cols = page[2] << 8 | page[3];
-      check(rows === 592 && cols === 104, `${orient}: page is ${rows} rows × ${cols} dots (expect 592 × 104)`);
+      const designed = app('Array.from(bits)');
+      const differ = designed.filter((b, i) => b !== r.dots[i]).length;
+      check(designed.some(b => b) && differ === 0, `${orient}: printed label matches the design (${differ} dots differ)`);
 
-      // Rebuild the bitmap as label coordinates: x along the feed, y across the 100-dot label.
-      const dots = [], off = (cols - 100) / 2;
-      let next = 0, contiguous = true;
-      for (const p of sent.filter(p => p[2] === 0x84 || p[2] === 0x85)) {
-        const d = p.slice(4, -3), pos = d[0] << 8 | d[1], n = p[2] === 0x84 ? d[2] : d[5];
-        contiguous = contiguous && pos === next;
-        next = pos + n;
-        if (p[2] === 0x84) continue;
-        for (let c = 0; c < cols; c++) if (d[6 + (c >> 3)] & 0x80 >> (c & 7))
-          for (let r = pos; r < pos + n; r++)
-            dots.push(orient === 'cw' ? [r, 99 - (c - off)] : [rows - 1 - r, c - off]);
+      const dots = [];
+      r.dots.forEach((b, i) => { if (b) dots.push([i % 592, Math.floor(i / 592)]); });
+      const unmatched = dots.filter(([x, y]) => !r.dots[y * 592 + (x + 296) % 592]).length;
+      check(unmatched === 0, `${orient}: text typed once prints the same on both faces (${unmatched} unmatched dots)`);
+      // The whole text, not just its first letter: ROOM NAME is eight separate shapes on each face.
+      const letters = [0, 296].map(x => shapes(dots.filter(([dx]) => dx >= x && dx < x + 296)));
+      check(letters.every(n => n === 8), `${orient}: "ROOM NAME" is complete on both faces (${letters.join(' and ')} letter shapes, expect 8)`);
+      if (orient === 'cw') {
+        const g = document.getElementById('bitmap').getContext('2d');
+        dots.forEach(([x, y]) => g.fillRect(x, y, 1, 1));
       }
-      check(contiguous && next === rows, `${orient}: row packets cover rows 0–${next - 1} with no gaps`);
-
-      const expected = app('bits.reduce((n, b) => n + (b ? 1 : 0), 0)');
-      check(dots.length === expected && expected > 0, `${orient}: ${dots.length} of ${expected} designed dots are sent`);
-      // Flag faces from Niimbot's template for this label, in mm.
-      const faces = app(`labelDef().panels`).map(([x, y, w, h]) => dots.filter(([dx, dy]) =>
-        dx >= x * 8 && dx < (x + w) * 8 && dy >= y * 8 && dy < (y + h) * 8).length);
-      check(faces[0] + faces[1] === dots.length, `${orient}: ${dots.length - faces[0] - faces[1]} dots fall outside the flag faces`);
-      check(faces[0] > 0 && faces[0] === faces[1], `${orient}: both faces carry the same text (${faces.join(' and ')} dots)`);
-
-      // The whole word, not just its first letter: R o u t e r are six separate shapes on each face.
-      const letters = app(`labelDef().panels`).map(([x, , w]) => shapes(dots.filter(([dx]) => dx >= x * 8 && dx < (x + w) * 8)));
-      check(letters.every(n => n === 6), `${orient}: "Router" is complete on both faces (${letters.join(' and ')} letter shapes, expect 6)`);
-      if (orient === 'cw') draw(dots);
     }
+    app(`document.getElementById('orient').value = 'cw';`);
+
+    // The virtual printer must report the ways a print has gone or could go wrong.
+    const warned = async (setup, pattern, what) => {
+      const found = await app(`(async () => { ${setup} })()`);
+      check(found.some(w => pattern.test(w)), `warns about ${what}`);
+    };
+    await warned(`const v = await newVirtualPrinter(); render(); const bmp = printBitmap(); bmp.width = 192;
+      bmp.rows = bmp.rows.map(r => { const w = new Uint8Array(24); w.set(r, 5); return w; });
+      await v.printBitmap(bmp, { density: 2, copies: 1, protocol: 'v2', labelType: 1 });
+      return inspectJob(v.virtual.job).warnings;`, /192 dots wide/, 'rows padded to the whole head (the one-letter cable bug)');
+    await warned(`S.elements[0].size = 80; return (await previewPrint()).warnings;`, /cut off/, 'text too big for its box');
+    await warned(`S.elements[0].size = 32; S.mirror = false; S.elements[0].x = 160; return (await previewPrint()).warnings;`,
+      /outside the flag faces/, 'text across the fold');
+
+    // The app's own buttons against the virtual printer, including each simulated failure.
+    app(`loadDesign(STARTERS.find(t => t.name === 'Name + phone'));`);
+    await app(`connectVirtual()`);
+    check(app(`sim.connected && !Printer.connected && statusEl.textContent === 'Connected: Virtual D101' &&
+      !document.getElementById('simBar').hidden`), 'connecting the virtual printer is clearly marked and leaves the real one alone');
+    const print = async (fault, copies = 1) => {
+      app(`document.getElementById('preview').close(); document.getElementById('fault').value = '${fault}';
+        document.getElementById('copies').value = ${copies};`);
+      if (app('!sim')) await app(`connectVirtual()`);
+      await app(`send(false)`);
+      return app(`({ status: statusEl.textContent, progress: document.getElementById('progress').textContent,
+        shown: document.getElementById('preview').open, warnings: document.getElementById('jobWarnings').textContent,
+        printed: sim ? sim.virtual.job.printed : 0 })`);
+    };
+    let r = await print('', 3);
+    check(r.shown && r.printed === 3 && /No label was printed/.test(r.progress) && /No problems/.test(r.warnings),
+      `three copies print and show the result (${r.printed} counted)`);
+    r = await print('slow');
+    check(r.shown && r.printed === 1, 'slow replies still finish');
+    for (const [fault, expect] of [['lid', /code 1\b/], ['paper', /code 2\b/], ['battery', /code 3\b/], ['label', /code 16\b/],
+      ['noreply', /did not answer command 0xe3/], ['disconnect', /disconnected during the print/]]) {
+      r = await print(fault);
+      check(!r.shown && !r.progress && expect.test(r.status), `${fault}: shows an error, not a print (“${r.status}”)`);
+    }
+    check(app(`!sim && virtualBtn.textContent === 'Virtual printer' && !printBtn.disabled`), 'a dropped link leaves the app ready to reconnect');
+    r = await print('lostrow');
+    check(/never arrived/.test(r.warnings), 'a dropped row packet is reported on the result');
+
+    app(`selectPrinter(96); document.getElementById('protocol').value = 'v1'; sim.disconnect();`);
+    r = await print('', 2);
+    check(r.shown && r.printed === 2 && app(`sim.virtual.name === 'Virtual D11 / D110' && sim.virtual.job.cols === 96`) &&
+      /No problems/.test(r.warnings), 'D11 classic protocol prints two copies');
+    app(`sim.disconnect(); selectPrinter(192); document.getElementById('protocol').value = 'v2';
+      document.getElementById('preview').close();`);
+
+    // Picking the cable preset moves a 12 × 40 design onto one face and copies it to the other.
+    app(`loadDesign(STARTERS.find(t => t.name === 'Name + phone'));
+         presetSel.value = '192:cable-12.5x109'; presetSel.onchange();`);
+    check(app(`S.mirror && S.elements.every(e => e.x >= 0 && e.x + e.w <= 296) &&
+      bits.every((b, i) => b === bits[i - i % 592 + (i % 592 + 296) % 592])`), 'choosing the cable label mirrors the current design');
+    app(`document.getElementById('mirror').click()`);
+    const split = app('S.elements.length');
+    app(`document.getElementById('mirror').click()`);
+    check(split === 4 && app('S.elements.length') === 2, 'turning "Same on both faces" off and on neither loses nor doubles text');
+
+    // Samples with fixed sizes must not wrap, and nothing may be cut off, with this computer's fonts.
+    const bad = app(`STARTERS.flatMap(t => { loadDesign(t); return [
+      ...S.elements.filter(e => e.type === 'text' && !e.auto && layoutText(e).lines.length !== e.text.split('\\n').length),
+      ...clippedElements()].map(e => t.name + ': ' + (e.text || e.type).split('\\n')[0]); }).join(', ')`);
+    check(!bad, bad ? `sample does not fit its box: ${bad}` : 'samples fit their boxes');
   } catch (e) {
     check(false, e.message);
   } finally {
