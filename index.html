@@ -59,6 +59,9 @@
   label.check[hidden] { display: none; }
   #labelNote { white-space: pre-line; }
   #rollLookup { margin-top: 10px; }
+  #rollDetection { margin: 10px 0; }
+  #rollDetection button { white-space: normal; }
+  #detectedRoll { margin: 5px 0; }
   #rollLookup input { min-width: 0; }
   #rollLookup .grid2 button { padding: 6px 2px; font-size: 12px; }
   #rollLookup svg { display: block; margin: 0 auto 4px; }
@@ -282,6 +285,13 @@
         <div><label for="labelH">Height (mm)</label><input id="labelH" type="number" step="0.5" required aria-describedby="sizeWarn"></div>
       </div>
       <p id="sizeWarn" class="warn" role="alert" hidden></p>
+      <div id="rollDetection" hidden>
+        <button id="detectRoll" type="button">Detect roll</button>
+        <p class="muted" id="detectedRoll" role="status"></p>
+        <button id="useDetectedRoll" type="button" hidden>Use this roll</button>
+        <button id="lookupDetectedRoll" type="button" hidden>Send product barcode to NIIMBOT</button>
+        <button id="confirmRoll" type="button" hidden>I checked the selected size</button>
+      </div>
       <p id="labelWarn" class="warn" hidden></p>
       <p id="labelNote" class="muted" hidden></p>
       <label class="check" id="mirrorRow" hidden><input type="checkbox" id="mirror"> Same on both faces</label>
