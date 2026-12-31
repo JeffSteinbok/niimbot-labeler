@@ -6,6 +6,7 @@ import { virtualDevice } from '../virtual-printer.js';
 import { calibrationKey } from '../calibration.js';
 import standard from './fixtures/roll-1000168.json';
 import cable from './fixtures/roll-1001190.json';
+import { rollTag } from './roll-tag.mjs';
 
 const $ = selector => document.querySelector(selector);
 const click = selector => $(selector).click();
@@ -1014,4 +1015,129 @@ test('a roll lookup changes nothing before confirmation and never applies mismat
   await submit(new Response('', { status: 500 }));
   expect($('#rollResult').textContent).toContain('500');
   expect(window.S.label).toBe('cable-12.5x109');
+  input('#rollCode', '10039');
+  const alternate = structuredClone(cable);
+  alternate.data.profile.extrain.materialModelSn = '10039';
+  await submit(Response.json(alternate));
+  expect($('#useRoll').hidden).toBe(false);
+  expect($('#rollResult').textContent).toContain('35 mm tail');
+});
+
+async function fakeRoll(data) {
+  const device = virtualDevice('D101');
+  device.rollTag = data;
+  vi.spyOn(window, 'navigator', 'get').mockReturnValue({ bluetooth: device.bluetooth });
+  await $('#connectBtn').onclick();
+  return device;
+}
+
+test('D101 identifies stock locally, keeps the draft and enforces shape, size and transient mismatch locks', async () => {
+  const request = vi.spyOn(window, 'fetch').mockRejectedValue(Error('unexpected fetch'));
+  const tx = vi.spyOn(window.Printer, 'tx');
+  window.loadDesign({ ...empty, elements: [line(40, 40)] });
+  const original = JSON.stringify(window.S);
+  const device = await fakeRoll(rollTag('6972842743787'));
+  expect(tx).toHaveBeenCalledWith(26, [1], 27, 5500);
+  expect(JSON.stringify(window.S)).toBe(original);
+  expect($('#printBtn').disabled).toBe(true);
+  expect($('#previewBtn').disabled).toBe(false);
+  await window.send(false);
+  expect(tx).toHaveBeenCalledTimes(1);
+  for (const data of [[0], [1, 2]]) {
+    device.rollTag = data;
+    await $('#detectRoll').onclick();
+    expect($('#detectedRoll').textContent).toContain('Last detected 12.5 × 74 mm + 35 mm tail');
+    expect($('#confirmRoll').hidden).toBe(true);
+    expect($('#printBtn').disabled).toBe(true);
+  }
+  tx.mockRejectedValueOnce(Error('timeout'));
+  await $('#detectRoll').onclick();
+  expect($('#printBtn').disabled).toBe(true);
+  device.rollTag = rollTag('083024188');
+  await $('#detectRoll').onclick();
+  click('#useDetectedRoll');
+  expect($('#printBtn').disabled).toBe(false);
+  preset('custom');
+  expect($('#printBtn').disabled).toBe(true);
+  device.rollTag = rollTag('01222281');
+  preset('192:12x40');
+  preset('custom');
+  const elements = JSON.stringify(window.S.elements);
+  await $('#detectRoll').onclick();
+  expect(window.S.label).toBe('12x40');
+  expect(JSON.stringify(window.S.elements)).toBe(elements);
+  expect($('#printBtn').disabled).toBe(false);
+  input('#labelLen', '');
+  expect($('#printBtn').disabled).toBe(true);
+  input('#labelLen', '40.001');
+  expect($('#printBtn').disabled).toBe(true);
+  input('#labelLen', '40');
+  expect($('#printBtn').disabled).toBe(false);
+  expect(request).not.toHaveBeenCalled();
+  expect(device.job.packets).toBe(0);
+});
+
+test('unknown roll requires consent for barcode-only lookup and manual fallback is limited to one job', async () => {
+  const request = vi.spyOn(window, 'fetch').mockRejectedValue(Error('unexpected fetch'));
+  const device = await fakeRoll(rollTag('99999999'));
+  expect(request).not.toHaveBeenCalled();
+  expect($('#lookupDetectedRoll').hidden).toBe(false);
+  expect($('#printBtn').disabled).toBe(true);
+  await $('#lookupDetectedRoll').onclick();
+  expect($('#detectedRoll').textContent).toContain('No verified match');
+  const response = structuredClone(standard);
+  response.data.profile.extrain.barcodeCategoryMap = { barcode: '99999999' };
+  request.mockResolvedValueOnce(Response.json(response));
+  await $('#lookupDetectedRoll').onclick();
+  expect(request.mock.calls[1][1].body).toBe('{"oneCode":"99999999"}');
+  expect($('#printBtn').disabled).toBe(false);
+  expect(JSON.stringify(localStorage) + document.body.textContent).not.toContain('AAAAAAAAAAAAAAAA');
+  device.rollTag = rollTag('99999999', 5);
+  await window.send(false);
+  expect($('#printBtn').disabled).toBe(true);
+  expect($('#confirmRoll').hidden).toBe(true);
+  expect($('#detectedRoll').textContent).toContain('transparent');
+  preset('192:clear-14x40');
+  click('#confirmRoll');
+  expect($('#printBtn').disabled).toBe(false);
+  device.rollTag = [0];
+  await window.send(false);
+  expect(device.job.packets).toBe(0);
+  expect($('#detectedRoll').textContent).toContain('No roll tag');
+  click('#confirmRoll');
+  await window.send(false);
+  expect(device.job.printed).toBe(1);
+  expect($('#printBtn').disabled).toBe(true);
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+test('detecting a fresh blank respects user edits, serializes reads and discards late results', async () => {
+  click('#clearBtn');
+  const device = await fakeRoll(rollTag('6972842743787'));
+  expect(window.S.label).toBe('cable-12.5x109');
+  const tx = vi.spyOn(window.Printer, 'tx');
+  const pending = Promise.withResolvers();
+  tx.mockReturnValueOnce(pending.promise);
+  const detect = $('#detectRoll').onclick();
+  expect($('#detectRoll').disabled).toBe(true);
+  expect($('#printBtn').disabled).toBe(true);
+  await $('#detectRoll').onclick();
+  await window.send(false);
+  expect(tx).toHaveBeenCalledTimes(1);
+  preset('192:14x40');
+  pending.resolve({ data: rollTag('01222281') });
+  await detect;
+  expect(window.S.label).toBe('14x40');
+  expect($('#printBtn').disabled).toBe(true);
+  const late = Promise.withResolvers();
+  tx.mockReturnValueOnce(late.promise);
+  const stale = $('#detectRoll').onclick();
+  device.gatt.disconnect();
+  device.rollTag = rollTag('083024188');
+  await $('#connectBtn').onclick();
+  late.resolve({ data: rollTag('01222281') });
+  await stale;
+  expect($('#detectedRoll').textContent).toContain('12.5 × 74 mm + 35 mm tail');
+  expect(window.S.label).toBe('14x40');
+  expect(device.job.packets).toBe(0);
 });

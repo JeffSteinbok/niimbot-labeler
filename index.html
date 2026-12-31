@@ -71,7 +71,7 @@
   #labelNote { white-space: pre-line; }
   #rollLookup { margin-top: 10px; }
   #rollDetection { margin: 10px 0; }
-  #rollDetection button { white-space: normal; }
+  #rollDetection button { min-height: 40px; white-space: normal; }
   #detectedRoll { margin: 5px 0; }
   #rollLookup input { min-width: 0; }
   #rollLookup .grid2 button { padding: 6px 2px; font-size: 12px; }
@@ -333,7 +333,7 @@
           </div>
           <label for="rollCode">NIIMBOT roll ID</label>
           <div class="row">
-            <input id="rollCode" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{7}" required placeholder="7 digits" aria-describedby="rollHint">
+            <input id="rollCode" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{5}|[0-9]{7}" required placeholder="5 or 7 digits" aria-describedby="rollHint">
             <button type="submit">Look up</button>
           </div>
         </form>

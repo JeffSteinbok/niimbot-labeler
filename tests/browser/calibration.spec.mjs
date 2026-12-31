@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { rollTag } from '../roll-tag.mjs';
 import { test, expect, connectVirtual, printVirtual, expectPrint, downloadPrint } from './labeler.mjs';
 
 test.describe('two simulated Bluetooth printers of the same model', () => {
@@ -8,13 +9,13 @@ test.describe('two simulated Bluetooth printers of the same model', () => {
     const logs = [];
     page.on('console', message => logs.push(message.text()));
     await page.goto('./');
-    await page.evaluate(async () => {
+    await page.evaluate(async rollTag => {
       const { virtualDevice } = await import('./virtual-printer.js');
       const devices = ['synthetic-device-A', 'synthetic-device-B'].map(id =>
-        Object.assign(virtualDevice('D101'), { id }));
+        Object.assign(virtualDevice('D101'), { id, rollTag }));
       const queue = [devices[0], devices[1], devices[0], devices[1]];
       navigator.bluetooth.requestDevice = async () => queue.shift();
-    });
+    }, rollTag('01222281'));
     const toggle = () => page.click('#connectBtn');
     const x = page.locator('#offsetX'), y = page.locator('#offsetY');
     await page.click('#calibrationTitle');

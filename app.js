@@ -951,7 +951,9 @@ control('dupBtn', HTMLButtonElement).onclick = () => {
   add({ ...s, id: uid++, x, y });
 };
 control('delBtn', HTMLButtonElement).onclick = removeSel;
-control('clearBtn', HTMLButtonElement).onclick = () => { S.elements = []; S.sel = null; buildProps(); render(); };
+control('clearBtn', HTMLButtonElement).onclick = () => {
+  S.elements = []; S.sel = null; freshBlank = !S.border; buildProps(); render();
+};
 
 // ============================================================================
 //  Label size
@@ -1032,6 +1034,7 @@ function selectPrinter(head) {
 }
 presetSel.onchange = () => {
   if (printing) { syncPicker(); return; }
+  freshBlank = false;
   if (presetSel.value === 'custom') { stock().label = null; buildProps(); render(); return; }
   const [head, id] = presetSel.value.split(':');
   if (Printer.connected && +head !== currentHead()) { syncPicker(); return; }
@@ -1054,8 +1057,9 @@ control('mirror', HTMLInputElement).onchange = () => {
   buildProps(); render();
 };
 lengthInput.oninput = heightInput.oninput = () => {
+  freshBlank = false;
   if (validSize()) setSize(lengthInput.valueAsNumber, heightInput.valueAsNumber, true);
-  else if (pattern) syncPrintActions();
+  else syncPrintActions();
 };
 control('border', HTMLInputElement).onchange = () => { S.border = control('border', HTMLInputElement).checked; render(); };
 modelSel.onchange = () => {
@@ -1140,12 +1144,14 @@ const stockKey = () => JSON.stringify([currentHead(), stock().label, stock().len
 let tag = null;
 /** @type {Label | undefined} */
 let detected;
-let reading = false, generation = 0, readIssue = '', confirmed = '';
+let reading = false, generation = 0, readIssue = '', confirmed = '', freshBlank = false;
 const mismatch = () => detected && !matchesRoll(detected, stock(), labelDef());
+const wrongMedia = () => tag && [1, 5].includes(tag.type) && tag.type !== (labelDef()?.media === 'transparent' ? 5 : 1);
 const needsCheck = () => !!readIssue || !detected;
+const confirmationKey = () => JSON.stringify([stockKey(), tag, readIssue]);
 function rollBlocked() {
   return supportsDetection() && (reading || currentHead() !== 192 || !sizeWarn.hidden ||
-    mismatch() || (needsCheck() && confirmed !== stockKey()));
+    mismatch() || wrongMedia() || (needsCheck() && confirmed !== confirmationKey()));
 }
 
 // Only report what the connected printer identified. The selected stock may differ.
@@ -1173,17 +1179,21 @@ function syncDetection() {
   useDetectedRoll.disabled = lookupDetectedRoll.disabled = confirmRoll.disabled = locked;
   useDetectedRoll.hidden = !mismatch() || currentHead() !== 192;
   lookupDetectedRoll.hidden = !tag || !!detected;
-  confirmRoll.hidden = !supported || !!mismatch() || !needsCheck() || confirmed === stockKey() || !sizeWarn.hidden;
-  const selected = labelDef() ? labelName(/** @type {Label} */ (labelDef())) : `${stock().h} × ${stock().len} mm custom`;
-  const match = detected ? `Detected ${labelName(detected)}.` : '';
+  confirmRoll.hidden = !supported || !!mismatch() || !!wrongMedia() || !needsCheck() || confirmed === confirmationKey() || !sizeWarn.hidden;
+  const def = labelDef();
+  const selected = def ? labelName(def) : `${stock().h} × ${stock().len} mm custom`;
+  const match = detected ? `${readIssue ? 'Last detected' : 'Detected'} ${labelName(detected)}.` : '';
   const message = !supported ? 'Roll detection unavailable. Choose the size manually.' :
     reading ? 'Checking roll…' :
     currentHead() !== 192 ? 'Choose D101 to match the connected printer.' :
     mismatch() ? `${readIssue} ${match} Selected ${selected}. Match the roll before printing.`.trim() :
-    needsCheck() ? (confirmed === stockKey() ? `Manually confirmed ${selected}.` :
+    wrongMedia() ? `Detected ${tag?.type === 5 ? 'transparent' : 'gap'} stock. Selected ${selected}. Match the media before printing.` :
+    needsCheck() ? (confirmed === confirmationKey() ? `Manually confirmed ${selected}.` :
       `${readIssue || 'Unknown product.'} Check the roll and confirm the selected size.`) : match;
   if (rollMessage.textContent !== message) rollMessage.textContent = message;
   rollMessage.className = rollBlocked() && !reading ? 'warn' : 'muted';
+  const progress = control('progress', HTMLElement);
+  if (!rollBlocked() && progress.textContent === 'Check the roll under Label.') progress.textContent = '';
 }
 
 function clearDetection() {
@@ -1202,8 +1212,8 @@ function applyDetected() {
 }
 useDetectedRoll.onclick = applyDetected;
 confirmRoll.onclick = () => {
-  if (reading || printing || mismatch() || !validSize(true)) return;
-  confirmed = stockKey();
+  if (reading || printing || mismatch() || wrongMedia() || !validSize(true)) return;
+  confirmed = confirmationKey();
   syncPrintActions();
 };
 
@@ -1225,11 +1235,10 @@ async function checkRoll(action) {
       const reply = await Printer.tx(26, [1], 27, 5500);
       if (token !== generation || !Printer.connected || device !== Printer.device) return false;
       const next = parseRollTag(reply.data);
-      if (next?.barcode !== tag?.barcode || next?.type !== tag?.type) confirmed = '';
       if (next) {
         const same = next.barcode === tag?.barcode && next.type === tag.type;
         detected = identifyRoll(next) ?? (same ? detected : undefined);
-        readIssue = '';
+        if (!same || detected) readIssue = '';
       } else {
         readIssue = 'No roll tag found.';
       }
@@ -1246,11 +1255,17 @@ async function checkRoll(action) {
     }
   }
   if (token !== generation || !Printer.connected || device !== Printer.device) return false;
-  if (action !== 'preflight' && detected && !readIssue && sizeWarn.hidden && before === stockKey() &&
-      (matchesRoll(detected, stock(), labelDef()) || (!S.elements.length && !S.border && !pattern && !saved))) {
-    if (stock().label !== detected.id) applyDetected();
+  if (action !== 'preflight' && detected && !readIssue && currentHead() === 192 &&
+      sizeWarn.hidden && before === stockKey() && stock().label !== detected.id) {
+    if (matchesRoll(detected, stock(), labelDef())) {
+      // An exact custom rectangle needs only a preset ID, never a layout reflow.
+      stock().label = detected.id;
+      syncPicker(); render();
+    } else if (freshBlank && !pattern && !S.elements.length && !S.border) applyDetected();
   }
-  return before === stockKey() && !rollBlocked();
+  const allowed = before === stockKey() && !rollBlocked();
+  if (action === 'preflight') confirmed = '';
+  return allowed;
 }
 detectRoll.onclick = async () => {
   if (detectRoll.disabled) return;
@@ -1327,6 +1342,7 @@ function snapshot(name) {
 }
 /** @param {Template} t */
 function loadDesign(t) {
+  freshBlank = false;
   // Older locally saved designs may have out-of-range dimensions. Keep them editable.
   S.len = Math.min(LENGTH.max, Math.max(LENGTH.min, t.len));
   S.h = Math.min(HEIGHT.max, Math.max(HEIGHT.min, t.h));
@@ -1368,6 +1384,7 @@ control('saveTpl', HTMLButtonElement).onclick = () => {
 /** @type {number | undefined} */
 let saveTimer;
 function save() {
+  if (S.elements.length || S.border) freshBlank = false;
   clearTimeout(saveTimer);
   if (!sizeWarn.hidden) return;
   saveTimer = setTimeout(() => { try { localStorage.setItem('labeler.current', JSON.stringify(snapshot('current'))); } catch (e) {} }, 300);

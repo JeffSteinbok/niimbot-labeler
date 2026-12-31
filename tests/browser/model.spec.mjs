@@ -1,3 +1,4 @@
+import { rollTag } from '../roll-tag.mjs';
 import { test, expect, connectVirtual } from './labeler.mjs';
 
 test.use({ mockChooser: true });
@@ -35,10 +36,10 @@ test('the connected badge refreshes the loaded roll independently of the selecte
   await expect(refresh).toHaveAttribute('title', 'Refresh roll');
   await expect(details).toHaveText('D101 · Roll unread');
   expect(await buttonSize()).toEqual([40, 32]);
-  const swap = (barcode, slow = false) => page.evaluate(({ barcode, slow }) => {
+  const swap = (barcode, slow = false) => page.evaluate(({ tag, slow }) => {
     Printer.device.fault = slow ? 'slow' : '';
-    Printer.device.rollTag = [...Array(8).fill(0), barcode.length, ...new TextEncoder().encode(barcode), 0, 0, 0, 0, 0, 1];
-  }, { barcode, slow });
+    Printer.device.rollTag = tag;
+  }, { tag: rollTag(barcode), slow });
   await swap('6972842743787', true);
   await refresh.press('Enter');
   await expect(refresh).toBeDisabled();
