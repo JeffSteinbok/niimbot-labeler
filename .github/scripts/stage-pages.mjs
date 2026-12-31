@@ -1,4 +1,4 @@
-// Stage only the public pages, icons and the scripts those pages use.
+// Stage only the public pages, their scripts, the shared theme and public images.
 import { copyFileSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { SourceTextModule } from 'node:vm';
@@ -33,15 +33,18 @@ function script(src, parent) {
   dependencies(readFileSync(file, 'utf8'), file);
 }
 
+let themeLinked = false;
 for (const page of ['index.html', 'help.html']) {
   copy(page);
   const html = readFileSync(page, 'utf8');
+  themeLinked ||= /<link\b[^>]*\shref\s*=\s*["'](?:\.\/)?theme\.css(?:[?#][^"']*)?["']/i.test(html);
   for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     const src = attrs.match(/\ssrc\s*=\s*["']([^"']+)["']/i);
     if (src) script(src[1], page);
     else if (/\stype\s*=\s*["']module["']/i.test(attrs)) dependencies(body, page);
   }
 }
+if (themeLinked) copy('theme.css');
 copy('favicon.ico');
 copy('assets/js-logo.png');
 copy('assets/niimbot.png');

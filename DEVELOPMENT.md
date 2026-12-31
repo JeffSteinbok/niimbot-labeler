@@ -77,7 +77,7 @@ The CI workflow runs all three jobs on pull requests targeting `main` and on pus
 
 With GitHub Actions selected as the Pages source, pushes to `main` run `.github/workflows/pages.yml`. The workflow uploads only the files staged by `.github/scripts/stage-pages.mjs`. The deploy job alone has Pages and OIDC write access.
 
-Keep URLs relative to `/niimbot-labeler/`. The staging script copies `index.html`, `help.html`, the favicon, logo images, social preview, scripts with quoted `src` attributes and their relative static JavaScript imports. Add other public assets or dynamically loaded scripts explicitly. Keep tests, tools and configuration out of the artifact.
+Keep URLs relative to `/niimbot-labeler/`. The staging script copies `index.html`, `help.html`, the linked `theme.css` stylesheet, the favicon, logo images, social preview, scripts with quoted `src` attributes and their relative static JavaScript imports. Add other public assets or dynamically loaded scripts explicitly. Keep tests, tools and configuration out of the artifact.
 
 To preview the artifact locally with Node 24, run these commands from the repository root and open `http://localhost:8765/niimbot-labeler/`.
 
