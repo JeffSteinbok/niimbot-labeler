@@ -39,7 +39,7 @@ test.describe('with a simulated Bluetooth chooser', () => {
   test('connection changes cannot interrupt a send and recover on success and failure', async ({ page }) => {
     const connect = page.locator('#connectBtn'), virtual = page.locator('#virtualBtn');
     await printVirtual(page);
-    await expect(page.locator('#progress')).toContainText('Sending');
+    await expect(page.locator('#progress')).toContainText('Preparing…');
     await expect(connect).toBeDisabled();
     await expect(virtual).toBeDisabled();
     await page.locator('header a[href="help.html"]').focus();
@@ -68,7 +68,7 @@ test.describe('with a simulated Bluetooth chooser', () => {
 test('a slow print keeps its original stock, profile and full PNG', async ({ page }) => {
   await page.getByLabel('Simulate').selectOption({ label: 'Slow replies' });
   await printVirtual(page);
-  await expect(page.locator('#progress')).toContainText('Sending');
+  await expect(page.locator('#progress')).toContainText('Preparing…');
   for (const id of ['labelPreset', 'labelLen', 'labelH', 'model', 'useRoll', 'protocol', 'orient']) {
     await expect(page.locator('#' + id)).toBeDisabled();
   }

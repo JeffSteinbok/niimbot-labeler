@@ -1347,23 +1347,23 @@ async function send(preview) {
   const printer = simulator || (preview ? null : Printer);
   setPrinting(true);
   /** @param {number} f */
-  const onProgress = f => progress.textContent = `Sending… ${Math.round(f * 100)}%`;
+  const onProgress = f => progress.textContent = `Preparing… ${Math.round(f * 100)}%`;
   try {
     if (printer === Printer) {
       const { bitmap, options } = prepareJob(copies);
       if (!Printer.connected) await connectReal();
       if (!Printer.connected) return;
-      progress.textContent = 'Sending…';
+      progress.textContent = 'Preparing…';
       await Printer.printBitmap(bitmap, options, onProgress);
       progress.textContent = `Printed ${copies} label${copies > 1 ? 's' : ''} ✓`;
     } else {
-      progress.textContent = 'Sending…';
+      progress.textContent = 'Preparing…';
       if (simulator) {
         simulator.virtual.fault = control('fault', HTMLSelectElement).value;
         showConnection();
       }
       await previewPrint(copies, onProgress, simulator);
-      progress.textContent = 'Virtual print done. No label was printed.';
+      progress.textContent = control('virtualDone', HTMLElement).textContent;
     }
   } catch (e) {
     progress.textContent = '';

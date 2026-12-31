@@ -125,7 +125,7 @@ test('preview an edited QR code without connecting and download its label as PNG
   await page.getByRole('button', { name: '+ QR code' }).click();
   await page.locator('#props textarea').fill('TEST');
   await page.locator('#props [data-k=ecc]').selectOption('H');
-  await page.getByRole('button', { name: 'Preview print' }).click();
+  await page.getByRole('button', { name: 'Print Preview' }).click();
   await expectPrint(page);
   const png = await downloadPrint(page);
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([320, 96]);
