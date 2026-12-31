@@ -1,0 +1,23 @@
+{
+  "code": 1,
+  "status_code": 1,
+  "data": {
+    "name": "T12*40-160白色B款",
+    "names": [
+      {
+        "languageCode": "en",
+        "name": "T12*40-155WHITE"
+      }
+    ],
+    "width": 40,
+    "height": 12,
+    "isCable": false,
+    "cableLength": 0,
+    "paperType": 1,
+    "profile": {
+      "extrain": {
+        "materialModelSn": "1000168"
+      }
+    }
+  }
+}
