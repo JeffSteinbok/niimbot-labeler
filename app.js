@@ -483,27 +483,27 @@ function buildProps() {
     return;
   }
   /** @param {keyof Box} k @param {string} label */
-  const num = (k, label) => `<div><label>${label}</label><input type="number" data-k="${k}" value="${el[k]}"></div>`;
+  const num = (k, label) => `<div><label for="prop-${k}">${label}</label><input id="prop-${k}" type="number" data-k="${k}" value="${el[k]}"></div>`;
   let h = '';
   if (el.type === 'text') {
-    h += `<label>Text</label><textarea data-k="text">${escapeHtml(el.text)}</textarea>
-      <label>Font</label><select data-k="font">${FONTS.map(([v, n]) => `<option value='${v}' ${v === el.font ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    h += `<label for="prop-text">Text</label><textarea id="prop-text" data-k="text">${escapeHtml(el.text)}</textarea>
+      <label for="prop-font">Font</label><select id="prop-font" data-k="font">${FONTS.map(([v, n]) => `<option value='${v}' ${v === el.font ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <label class="check"><input type="checkbox" data-k="auto" ${el.auto ? 'checked' : ''}> Auto-fit size</label>
-      ${el.auto ? '' : `<label>Size (dots)</label><input type="number" data-k="size" min="4" max="200" value="${el.size}">`}
-      <label>Style</label>
-      <div class="seg">
-        <button data-toggle="bold" class="${el.bold ? 'on' : ''}" style="font-weight:700">B</button>
-        <button data-toggle="italic" class="${el.italic ? 'on' : ''}" style="font-style:italic">I</button>
-        <button data-toggle="invert" class="${el.invert ? 'on' : ''}" title="White on black">◼︎</button>
+      ${el.auto ? '' : `<label for="prop-size">Size (dots)</label><input id="prop-size" type="number" data-k="size" min="4" max="200" value="${el.size}">`}
+      <span class="field-caption" id="prop-style">Style</span>
+      <div class="seg" role="group" aria-labelledby="prop-style">
+        <button data-toggle="bold" aria-label="Bold" aria-pressed="${el.bold}" class="${el.bold ? 'on' : ''}" style="font-weight:700">B</button>
+        <button data-toggle="italic" aria-label="Italic" aria-pressed="${el.italic}" class="${el.italic ? 'on' : ''}" style="font-style:italic">I</button>
+        <button data-toggle="invert" aria-label="White on black" aria-pressed="${el.invert}" class="${el.invert ? 'on' : ''}" title="White on black">◼︎</button>
       </div>
-      <label>Align</label>
-      <div class="seg">${['left', 'center', 'right'].map(a => `<button data-align="${a}" class="${el.align === a ? 'on' : ''}">${a[0].toUpperCase() + a.slice(1)}</button>`).join('')}</div>`;
+      <span class="field-caption" id="prop-align">Align</span>
+      <div class="seg" role="group" aria-labelledby="prop-align">${['left', 'center', 'right'].map(a => `<button data-align="${a}" aria-pressed="${el.align === a}" class="${el.align === a ? 'on' : ''}">${a[0].toUpperCase() + a.slice(1)}</button>`).join('')}</div>`;
   } else if (el.type === 'qr') {
-    h += `<label>QR contents (link or text)</label><textarea data-k="text">${escapeHtml(el.text)}</textarea>
-      <label>Error correction</label><select data-k="ecc">${['L', 'M', 'Q', 'H'].map(v => `<option ${el.ecc === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    h += `<label for="prop-text">QR contents (link or text)</label><textarea id="prop-text" data-k="text">${escapeHtml(el.text)}</textarea>
+      <label for="prop-ecc">Error correction</label><select id="prop-ecc" data-k="ecc">${['L', 'M', 'Q', 'H'].map(v => `<option ${el.ecc === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <p class="muted">The 12 mm label fits short links best. Use L for denser data.</p>`;
   } else if (el.type === 'image') {
-    h += `<label>Threshold</label><input type="range" min="20" max="235" data-k="threshold" value="${el.threshold}" style="width:100%">
+    h += `<label for="prop-threshold">Threshold</label><input id="prop-threshold" type="range" min="20" max="235" data-k="threshold" value="${el.threshold}" style="width:100%">
       <label class="check"><input type="checkbox" data-k="dither" ${el.dither ? 'checked' : ''}> Dither (for photos)</label>
       <label class="check"><input type="checkbox" data-k="invert" ${el.invert ? 'checked' : ''}> Invert</label>
       <div style="margin-top:10px"><button id="replaceImg">Replace image…</button></div>`;
