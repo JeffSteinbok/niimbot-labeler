@@ -121,6 +121,7 @@ test('changing to cable stock mirrors the design and toggling preserves both fac
 
 test('preview an edited QR code without connecting and download its label as PNG', async ({ page }) => {
   await page.goto('./');
+  await expect(page.locator('#printBtn')).toBeDisabled();
   await page.getByRole('button', { name: 'Clear all' }).click();
   await page.getByRole('button', { name: '+ QR code' }).click();
   await page.locator('#props textarea').fill('TEST');
@@ -130,4 +131,37 @@ test('preview an edited QR code without connecting and download its label as PNG
   const png = await downloadPrint(page);
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([320, 96]);
   await expect(page.locator('#status')).toHaveText('Not connected');
+  await expect(page.locator('#printBtn')).toBeDisabled();
+});
+
+test.describe('with a simulated Bluetooth chooser', () => {
+  test.use({ mockChooser: true });
+
+  test('only an explicit connection enables Print, while Print Preview works offline', async ({ page }) => {
+    await page.goto('./');
+    const print = page.getByRole('button', { name: 'Print', exact: true });
+    const preview = page.getByRole('button', { name: 'Print Preview', exact: true });
+    await expect(print).toBeDisabled();
+    await preview.focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('footer a')).toBeFocused();
+    await print.dispatchEvent('click');
+    await page.evaluate(() => send(false));
+    await preview.press('Enter');
+    await expectPrint(page);
+    await page.keyboard.press('Escape');
+    await expect(preview).toBeFocused();
+    await expect(print).toBeDisabled();
+    expect(await page.evaluate(() => navigator.bluetooth.requests)).toBe(0);
+
+    await connectVirtual(page);
+    await expect(page.locator('#printBtn')).toBeEnabled();
+    await page.locator('#virtualBtn').click();
+    await expect(print).toBeDisabled();
+    await page.locator('#connectBtn').click();
+    await expect(page.locator('#status')).toHaveText('Not connected');
+    await expect(print).toBeDisabled();
+    await expect(preview).toBeEnabled();
+    expect(await page.evaluate(() => navigator.bluetooth.requests)).toBe(1);
+  });
 });

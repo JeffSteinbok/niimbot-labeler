@@ -19,7 +19,7 @@ for (const [fault, message] of [
     await expect(page.locator('#status')).toHaveText(message);
     await expect(page.locator('#progress')).toBeEmpty();
     await expect(page.locator('#preview')).toBeHidden();
-    await expect(page.locator('#printBtn')).toBeEnabled();
+    await expect(page.locator('#printBtn')).toBeEnabled({ enabled: fault !== 'Disconnect mid-print' });
     await expect(page.locator('#previewBtn')).toBeEnabled();
     await expect(page.locator('#connectBtn')).toBeDisabled();
 

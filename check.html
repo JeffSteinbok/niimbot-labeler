@@ -102,7 +102,7 @@ function shapes(dots) {
       r = await print(fault);
       check(!r.shown && !r.progress && expect.test(r.status), `${fault}: shows an error, not a print (“${r.status}”)`);
     }
-    check(app(`!sim && virtualBtn.textContent === 'Virtual printer' && !printBtn.disabled`), 'a dropped link leaves the app ready to reconnect');
+    check(app(`!sim && virtualBtn.textContent === 'Virtual printer' && !virtualBtn.disabled && printBtn.disabled`), 'a dropped link disables Print until reconnection');
     r = await print('lostrow');
     check(/never arrived/.test(r.warnings), 'a dropped row packet is reported on the result');
 
