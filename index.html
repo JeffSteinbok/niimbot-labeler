@@ -285,9 +285,9 @@
       <h2>Printer</h2>
       <label for="model">Model</label>
       <select id="model"></select>
-      <button type="button" id="testPattern" aria-pressed="false" aria-controls="view patternInfo">Test Pattern</button>
       <details id="calibration">
-        <summary>Print Calibration</summary>
+        <summary id="calibrationTitle">Print Calibration</summary>
+        <button type="button" id="testPattern" aria-pressed="false" aria-controls="view patternInfo">Test Pattern</button>
         <p class="muted" id="offsetHint">Adjust the print for this model and label size. Each step moves one dot (0.125 mm). Check Print Preview.</p>
         <div class="grid2">
           <div><label for="offsetX">Horizontal X (mm)</label>

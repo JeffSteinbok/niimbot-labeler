@@ -512,7 +512,8 @@ function setOffsets(value) {
 
 function loadCalibration() {
   const saved = localStorage.getItem(calibrationKey(currentHead(), stock()));
-  try { setOffsets(saved ? parseCalibration(JSON.parse(saved)) : zero); }
+  const initial = currentHead() === 192 && stock().label === '12x40' ? { xMm: .5, yMm: -.25 } : zero;
+  try { setOffsets(saved === null ? initial : parseCalibration(JSON.parse(saved))); }
   catch { setOffsets(zero); }
 }
 
@@ -1487,6 +1488,13 @@ connectBtn.onclick = () => toggleConnection(false);
 const copiesInput = control('copies', HTMLInputElement), copiesWarn = control('copiesWarn', HTMLElement);
 copiesInput.oninput = () => { copiesWarn.hidden = validCopies(copiesInput.valueAsNumber); };
 const testPattern = control('testPattern', HTMLButtonElement);
+const calibrationPanel = control('calibration', HTMLDetailsElement);
+const calibrationTitle = control('calibrationTitle', HTMLElement);
+// Keep the exit visible even if the user collapses Print Calibration.
+calibrationPanel.ontoggle = () => {
+  if (pattern && !calibrationPanel.open) calibrationPanel.after(testPattern);
+  else calibrationTitle.after(testPattern);
+};
 testPattern.onclick = () => {
   drag = null;
   if (pattern) {
@@ -1499,7 +1507,13 @@ testPattern.onclick = () => {
     heightInput.value = previous.heightInput;
     validSize();
     syncPicker();
+    if (!calibrationPanel.open) {
+      calibrationTitle.after(testPattern);
+      calibrationTitle.focus();
+    }
   } else {
+    clearTimeout(textWarnTimer);
+    textWarn.textContent = '';
     pattern = { stock: { label: S.label, len: S.len, h: S.h }, head: currentHead(),
       copies: copiesInput.value, copiesWarningHidden: !!copiesWarn.hidden,
       lengthInput: lengthInput.value, heightInput: heightInput.value };
