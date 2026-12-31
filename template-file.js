@@ -1,6 +1,16 @@
+// @ts-check
 // Version 1 contains one design in the same units as the editor. No device or UI state.
 /** @typedef {{labels: {id: string, len: number, h: number}[], fonts: string[]}} Catalog */
 /** @typedef {Record<string, unknown>} Fields */
+
+/**
+ * @typedef {{x: number, y: number, w: number, h: number}} Box
+ * @typedef {Box & {type: 'text', text: string, font: string, auto: boolean, size: number,
+ *   bold: boolean, italic: boolean, align: 'left' | 'center' | 'right', invert: boolean}} TextElement
+ * @typedef {Box & {type: 'qr', text: string, ecc: string}} QRElement
+ * @typedef {Box & {type: 'image', src: string, threshold: number, dither: boolean, invert: boolean}} ImageElement
+ * @typedef {TextElement | QRElement | ImageElement | (Box & {type: 'line'})} DesignElement
+ */
 
 const FORMAT = 'niimbot-labeler';
 const VERSION = 1;
@@ -35,10 +45,11 @@ function flag(value, field) {
   return value;
 }
 
-/** @param {unknown} value @param {string[]} options @param {string} field */
+/** @template {string} T @param {unknown} value @param {T[]} options @param {string} field @returns {T} */
 function choice(value, options, field) {
-  if (typeof value !== 'string' || !options.includes(value)) throw Error('Unsupported ' + field + '.');
-  return value;
+  const selected = options.find(option => option === value);
+  if (selected === undefined) throw Error('Unsupported ' + field + '.');
+  return selected;
 }
 
 /** @param {unknown} value @param {number} max @param {string} field */
@@ -81,7 +92,7 @@ async function decodePNG(src, where) {
   return image;
 }
 
-/** @param {unknown} value @param {number} index @param {Catalog} catalog */
+/** @param {unknown} value @param {number} index @param {Catalog} catalog @returns {DesignElement} */
 function element(value, index, catalog) {
   const where = 'Element ' + (index + 1);
   const e = object(value, where);

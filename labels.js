@@ -1,10 +1,13 @@
+// @ts-check
 // ============================================================================
 //  Printers and label stock. Edit this file to add labels you own.
 // ============================================================================
 //  head      printable width in dots (8 per mm)
 //  maxStock  widest roll the printer takes, mm
 //  protocol  default protocol for the printer
-const PRINTERS = [
+/** @typedef {{head: number, name: string, headMm: number, maxStock: number, protocol: 'v1' | 'v2'}} Model */
+/** @type {Model[]} */
+export const PRINTERS = [
   { head: 192, name: 'D101', headMm: 24, maxStock: 25, protocol: 'v2' },
   { head: 96, name: 'D11 / D110', headMm: 12, maxStock: 15, protocol: 'v1' },
 ];
@@ -22,7 +25,13 @@ const PRINTERS = [
 //  niimbotId  its ID in the NIIMBOT app, when known
 //
 //  Labels are listed under every printer whose maxStock is at least h, in this order.
-const LABELS = [
+/**
+ * @typedef {{id: string, len: number, h: number, note?: string, official?: string, niimbotId?: number,
+ *   media?: 'gap' | 'transparent', shape?: 'rect' | 'cable' | 'round', circles?: {d: number, at: number[]},
+ *   tail?: {len: number, h: number}, panels?: [number, number, number, number][]}} Label
+ */
+/** @type {Label[]} */
+export const LABELS = [
   { id: '12x40', len: 40, h: 12, note: 'standard roll', official: 'T12*40-155WHITE', niimbotId: 1000168 },
   { id: 'cable-12.5x109', len: 74, h: 12.5, shape: 'cable', note: 'cable flag',
     official: 'T12.5*74+35-65White INNPRO', niimbotId: 1001190,
