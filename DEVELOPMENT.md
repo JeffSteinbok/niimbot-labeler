@@ -16,6 +16,7 @@ Web Bluetooth only exists in a secure context, so printing needs the page to com
 | `help.html` | Usage instructions, linked from the app header. Update it when a feature changes |
 | `labels.js` | Printer and label catalog |
 | `calibration.js` | Offset validation, printer and stock keys, dot translation and face checks |
+| `test-pattern.js` | Crosshairs, millimetre ticks and orientation arrows for each safe area |
 | `printer.js`, `virtual-printer.js` | Bluetooth transport, packet encoding and a simulated printer |
 | `template-file.js` | Versioned JSON import, validation and export |
 | `roll-lookup.js` | Optional NIIMBOT roll ID lookup and response validation |
@@ -35,6 +36,8 @@ The printer is a Bluetooth LE device with one characteristic for commands and no
 A job sets density and label type, starts the print and a page, sends the page size, sends the rows, ends the page, polls status until every copy is out, and ends the print. The two protocols differ in the start, page size and copy count commands: **v2** (B1-style, D101) puts the copy count in the 7-byte start and in the page size; **v1** (classic, D11/D110) sets it with a separate command. Each command waits for its response code; `DB` is a printer error and `00` an unsupported command.
 
 The editor keeps the original lengthwise bitmap. Print Calibration translates the complete binary raster once, including borders and mirrored faces, before `printBitmap()` rotates it a quarter turn to run along the feed (clockwise or counter-clockwise, under Troubleshooting). Positive X and Y move right and down in upright coordinates. Dots outside the printable rectangle are counted and discarded. QR checks use the translated dots and quiet zones. Print Preview and the native PNG come from the received rows.
+
+Test Pattern uses temporary stock settings and draws a one-dot border and marks in each safe region before calibration. Its editor view displays the translated dots. A test job always requests one copy. Preview remains available to diagnose clipping and incompatible stock before printing.
 
 Only the label's width is sent, in whole bytes and centred, not the whole head. Rows are packed one bit per dot, identical neighbouring rows share a packet (`84` for blank, `85` otherwise), and writes are paced 10 ms apart because they are unacknowledged and faster sending can lose rows.
 

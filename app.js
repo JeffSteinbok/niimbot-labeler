@@ -79,9 +79,10 @@ const printerFor = head => {
   return model;
 };
 // A test roll is temporary. Resizing it must never reflow or save the design.
-/** @type {(import('./calibration.js').Stock & {copies:string, lengthInput:string, heightInput:string, copiesWarn:boolean}) | null} */
+/** @type {{stock: import('./calibration.js').Stock, head: number, copies: string,
+ *   lengthInput: string, heightInput: string, copiesWarningHidden: boolean} | null} */
 let pattern = null;
-const stock = () => pattern ?? S;
+const stock = () => pattern?.stock ?? S;
 const labelDef = () => LABELS.find(l => l.id === stock().label) || null;
 /** @param {Label} l @param {Model} p */
 const fitsPrinter = (l, p) => l.h <= p.maxStock;
@@ -337,10 +338,7 @@ function render() {
   codes = [];
   design.width = W; design.height = H;
   dctx.fillStyle = '#fff'; dctx.fillRect(0, 0, W, H);
-  if (pattern) {
-    drawBorder(dctx, 1);
-    for (const region of regions(dims(), labelDef())) drawMarks(dctx, region, DPMM);
-  } else for (const el of S.elements) {
+  for (const el of pattern ? [] : S.elements) {
     if (!mirrored()) { codes.push(drawElement(dctx, el)); continue; }
     // draw on its own face, then again on the other, each clipped at the fold
     for (const face of [faceOf(el), 1 - faceOf(el)]) {
@@ -351,7 +349,10 @@ function render() {
       dctx.restore();
     }
   }
-  if (!pattern && S.border) drawBorder(dctx);
+  if (pattern) {
+    drawBorder(dctx, 1);
+    for (const region of regions(dims(), labelDef())) drawMarks(dctx, region, DPMM);
+  } else if (S.border) drawBorder(dctx);
 
   // Keep the unshifted editor dots for layout and placement.
   const d = dctx.getImageData(0, 0, W, H), p = d.data;
@@ -482,7 +483,7 @@ function drawPreview() {
   vctx.restore();
   stroke(body, '#777');
 
-  drawGuides(vctx, dims(), def, scale);
+  if (!pattern || raster.dx || raster.dy) drawGuides(vctx, dims(), def, scale);
   if (def && def.panels) {
     const fold = new Path2D(); fold.moveTo(w / 2, 0); fold.lineTo(w / 2, h);
     vctx.setLineDash([6, 4]); vctx.strokeStyle = '#c23b22'; vctx.lineWidth = 2; vctx.stroke(fold);
@@ -539,12 +540,7 @@ function updatePrintRaster() {
   raster = calibrate(bits, dims(), labelDef(), calibration);
   if (pattern) {
     // Display the final, shifted dots without shifting the source on the next edit.
-    const image = dctx.createImageData(design.width, design.height);
-    for (let i = 0; i < raster.dots.length; i++) {
-      image.data.fill(raster.dots[i] ? 0 : 255, i * 4, i * 4 + 3);
-      image.data[i * 4 + 3] = 255;
-    }
-    dctx.putImageData(image, 0, 0);
+    drawDots(dctx, raster.dots);
     drawPreview();
   }
   const notice = control('calibrationWarn', HTMLElement);
@@ -969,16 +965,17 @@ presetSel.innerHTML = PRINTERS.map(p => `<optgroup label="${p.name}">` +
 // Select the current label, under the current printer when that printer lists it.
 function syncPicker() {
   loadCalibration();
+  const { label } = stock();
   const values = [...presetSel.options].map(o => o.value);
-  presetSel.value = values.find(v => v === `${currentHead()}:${stock().label}`) ||
-    values.find(v => v.split(':')[1] === stock().label) || 'custom';
+  presetSel.value = values.find(v => v === `${currentHead()}:${label}`) ||
+    values.find(v => v.split(':')[1] === label) || 'custom';
 }
 function syncLabelInfo() {
-  const p = printerFor(currentHead()), def = labelDef();
+  const p = printerFor(currentHead()), def = labelDef(), { h } = stock();
   const warn = control('labelWarn', HTMLElement), note = control('labelNote', HTMLElement);
-  warn.textContent = stock().h <= p.headMm ? '' :
-    (stock().h > p.maxStock ? `The ${p.name} takes rolls up to ${p.maxStock} mm wide. ` : '') +
-    `This label is ${stock().h} mm across but the ${p.name} prints up to ${p.headMm} mm wide, so ${(stock().h - p.headMm) / 2} mm at each shaded edge won't print.`;
+  warn.textContent = h <= p.headMm ? '' :
+    (h > p.maxStock ? `The ${p.name} takes rolls up to ${p.maxStock} mm wide. ` : '') +
+    `This label is ${h} mm across but the ${p.name} prints up to ${p.headMm} mm wide, so ${(h - p.headMm) / 2} mm at each shaded edge won't print.`;
   note.textContent = [
     def?.official && `NIIMBOT: ${def.official} · ID ${def.niimbotId}`,
     def?.shape === 'cable' && def.tail && `Keep content inside the two flag faces; they fold together at the red line. The ${def.tail.len} mm tail wraps the cable.`,
@@ -997,7 +994,7 @@ function syncSizeInputs(len = S.len, h = S.h) {
 /** @param {number|string} head */
 function selectPrinter(head) {
   modelSel.value = String(head);
-  localStorage.setItem('labeler.model', String(head));
+  if (!pattern) localStorage.setItem('labeler.model', String(head));
   if (!localStorage.getItem('labeler.protocol')) control('protocol', HTMLSelectElement).value = printerFor(+head).protocol;
   if (sim) showConnection();
 }
@@ -1025,6 +1022,7 @@ control('mirror', HTMLInputElement).onchange = () => {
 };
 lengthInput.oninput = heightInput.oninput = () => {
   if (validSize()) setSize(lengthInput.valueAsNumber, heightInput.valueAsNumber, true);
+  else if (pattern) syncPrintActions();
 };
 control('border', HTMLInputElement).onchange = () => { S.border = control('border', HTMLInputElement).checked; render(); };
 modelSel.onchange = () => {
@@ -1101,7 +1099,7 @@ const frame = () => labelDef()?.panels && !mirrored() ? { x: 0, y: 0, w: dims().
 /** @param {number} len @param {number} h @param {boolean} fromInput @param {string|null} [label] */
 function setSize(len, h, fromInput, label = matchLabel(len, h)) {
   if (pattern) {
-    Object.assign(pattern, { len, h, label });
+    pattern.stock = { len, h, label };
     if (fromInput) syncPicker(); else syncSizeInputs(len, h);
     render();
     return;
@@ -1249,7 +1247,7 @@ function inspectionSettings() {
     if (el.type === 'image') return 'An image';
     return `“${el.text.split('\n')[0].slice(0, 30)}”`;
   });
-  return { ...dims(), def: labelDef(), flipped: control('orient', HTMLSelectElement).value === 'ccw',
+  return { ...dims(), def: labelDef(), testPattern: !!pattern, flipped: control('orient', HTMLSelectElement).value === 'ccw',
     protocol: control('protocol', HTMLSelectElement).value, clipped, calibration, lostDots: raster.clipped };
 }
 
@@ -1324,7 +1322,7 @@ function drawResult(canvas, r, k, cssPerDot, marks) {
   /** @param {number} x @param {number} y @param {number} bw @param {number} bh @param {string} color */
   const dashed = (x, y, bw, bh, color) => { g.setLineDash([4, 3]); g.strokeStyle = color; g.strokeRect(x, y, bw, bh); };
   dashed(.5, top + .5, W - 1, H - 1, '#1f8a4c');
-  drawGuides(g, r, def, 1);
+  if (!r.testPattern || r.calibration.xMm || r.calibration.yMm) drawGuides(g, r, def, 1);
   if (def?.circles) for (const cx of def.circles.at) {
     g.setLineDash([]); g.strokeStyle = '#777'; g.beginPath(); g.arc(cx * DPMM, full / 2, def.circles.d * DPMM / 2, 0, 2 * Math.PI); g.stroke();
   }
@@ -1390,13 +1388,20 @@ async function previewPrint(copies = 1, onProgress, connected = null) {
 control('trueScale', HTMLInputElement).value = localStorage.getItem('labeler.trueScale') || '100';
 control('trueScale', HTMLInputElement).oninput = () => { localStorage.setItem('labeler.trueScale', control('trueScale', HTMLInputElement).value); drawResults(); };
 control('closePreview', HTMLButtonElement).onclick = () => control('preview', HTMLDialogElement).close();
+/** @param {Context} ctx @param {Uint8Array} dots */
+function drawDots(ctx, dots) {
+  const img = ctx.createImageData(ctx.canvas.width, ctx.canvas.height);
+  for (let i = 0; i < dots.length; i++) {
+    img.data.fill(dots[i] ? 0 : 255, i * 4, i * 4 + 3);
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
 control('pngBtn', HTMLButtonElement).onclick = () => {
   if (!lastResult) return;
   const { dots, W, full } = lastResult;
   const c = document.createElement('canvas'); c.width = W; c.height = full;
-  const g = context(c), img = g.createImageData(W, full);
-  for (let i = 0; i < dots.length; i++) { img.data.fill(dots[i] ? 0 : 255, i * 4, i * 4 + 3); img.data[i * 4 + 3] = 255; }
-  g.putImageData(img, 0, 0);
+  drawDots(context(c), dots);
   Object.assign(document.createElement('a'), { href: c.toDataURL('image/png'), download: 'virtual-print.png' }).click();
 };
 
@@ -1465,15 +1470,17 @@ testPattern.onclick = () => {
   drag = null;
   if (pattern) {
     const previous = pattern;
+    if (currentHead() !== previous.head) selectPrinter(previous.head);
     pattern = null;
     copiesInput.value = previous.copies;
-    copiesWarn.hidden = previous.copiesWarn;
+    copiesWarn.hidden = previous.copiesWarningHidden;
     lengthInput.value = previous.lengthInput;
     heightInput.value = previous.heightInput;
     validSize();
     syncPicker();
   } else {
-    pattern = { label: S.label, len: S.len, h: S.h, copies: copiesInput.value, copiesWarn: !!copiesWarn.hidden,
+    pattern = { stock: { label: S.label, len: S.len, h: S.h }, head: currentHead(),
+      copies: copiesInput.value, copiesWarningHidden: !!copiesWarn.hidden,
       lengthInput: lengthInput.value, heightInput: heightInput.value };
     copiesInput.value = '1';
     copiesWarn.hidden = true;
@@ -1490,7 +1497,8 @@ testPattern.onclick = () => {
 
 /** @param {boolean} preview */
 function canSend(preview) {
-  if (pattern && !preview && (pattern.h > printerFor(currentHead()).maxStock || raster.clipped || raster.offFace)) return false;
+  if (pattern && !sizeWarn.hidden) return false;
+  if (pattern && !preview && (pattern.stock.h > printerFor(currentHead()).maxStock || raster.clipped || raster.offFace)) return false;
   return !printing && offsetError.hidden && !qrPrintError && (preview || (!connecting && (sim || Printer).connected));
 }
 function syncPrintActions() {

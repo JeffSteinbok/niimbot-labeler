@@ -343,12 +343,12 @@
         <h2>Test Pattern</h2>
         <p class="empty">The outline marks the safe area. Ticks are 1 mm apart. The arrow points up.</p>
         <p class="empty">Check Print Preview, then print one label. Compare opposite margins and adjust Print Calibration.</p>
-        <p class="empty">Back to design restores your label and copy count.</p>
+        <p class="empty">Back to design restores your model, label and copy count.</p>
       </div>
       <div id="designProps">
-      <button id="undoText" hidden>Undo add</button>
-      <h2 id="propertiesTitle" tabindex="-1">Properties</h2>
-      <div id="props"></div>
+        <button id="undoText" hidden>Undo add</button>
+        <h2 id="propertiesTitle" tabindex="-1">Properties</h2>
+        <div id="props"></div>
       </div>
     </aside>
 
@@ -398,7 +398,7 @@
   <p class="muted">No label was printed. This preview was rebuilt from the packets that would go to the printer.</p>
   <ul id="jobWarnings"></ul>
   <canvas id="bigView"></canvas>
-  <p class="muted">Green marks the printable area. Dashed blue guides show the safe area. Red shading won’t print. Tan shows the backing paper (gap size is illustrative).</p>
+  <p class="muted">Green marks the printable area. Dashed blue guides, when visible, show the safe area. Red shading won’t print. Tan shows the backing paper (gap size is illustrative).</p>
   <h2>Actual size</h2>
   <canvas id="trueView"></canvas>
   <div class="ruler"><div id="ruler"></div><span class="muted">Adjust until this bar measures 5 cm</span><input type="range" id="trueScale" min="60" max="180" aria-label="Actual size calibration"></div>

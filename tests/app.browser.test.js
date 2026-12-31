@@ -39,9 +39,114 @@ beforeEach(() => {
 
 afterEach(() => {
   $('#preview').close();
+  if ($('#testPattern').getAttribute('aria-pressed') === 'true') click('#testPattern');
   window.sim?.disconnect();
   window.Printer.disconnect();
   vi.restoreAllMocks();
+});
+
+test('every test pattern reaches the exact safe outline on every face, with no stray or solid ink', () => {
+  click('#testPattern');
+  const custom = [{ len: 10, h: 4 }, { len: 200, h: 30 }, { len: 10.125, h: 4.125 }];
+  for (const { head, maxStock } of PRINTERS) {
+    for (const stock of [...LABELS.filter(label => label.h <= maxStock), ...custom]) {
+      if (stock.id) preset(head + ':' + stock.id);
+      else {
+        preset('custom');
+        input('#labelLen', stock.len);
+        input('#labelH', stock.h);
+      }
+      const W = stock.len * 8, H = Math.min(stock.h * 8, head), name = head + ':' + (stock.id ?? stock.len);
+      const faces = stock.panels ? [[12, (H - 88) / 2, 272, 88, 8], [308, (H - 88) / 2, 272, 88, 8]]
+        : stock.circles ? stock.circles.at.map(cx => {
+          const r = stock.circles.d * 4 - 8;
+          return [cx * 8 - r, H / 2 - r, 2 * r, 2 * r, r];
+        }) : [[8, 8, W - 16, H - 16, 8]];
+      const ink = (x, y) => window.bits[y * W + x];
+      let count = 0;
+      for (const [x, y, w, h, r] of faces) {
+        let faceInk = 0, missed = 0, outside = 0;
+        for (let row = 0; row < h; row++) for (let col = 0; col < w; col++) {
+          const dx = Math.max(0, Math.abs(col + .5 - w / 2) - (w / 2 - r));
+          const dy = Math.max(0, Math.abs(row + .5 - h / 2) - (h / 2 - r));
+          const d = Math.hypot(dx, dy);
+          if (ink(x + col, y + row)) {
+            faceInk++;
+            if (d > r) outside++;
+          } else if (d <= r && d > r - 1) missed++;
+        }
+        expect({ missed, outside }, name).toEqual({ missed: 0, outside: 0 });
+        expect(faceInk, name).toBeLessThan(w * h / 3);
+        const cx = x + Math.floor(w / 2), cy = y + Math.floor(h / 2);
+        for (const d of [-3, 0, 3]) expect(ink(cx + d, cy) && ink(cx, cy + d), name).toBe(1);
+        count += faceInk;
+      }
+      expect(window.bits.reduce((n, bit) => n + bit, 0), name).toBe(count);
+      for (const orientation of ['cw', 'ccw']) {
+        change('#orient', orientation);
+        const { rows, width } = window.printBitmap();
+        expect(rows.length, name).toBe(W);
+        const result = window.inspectJob({ raster: rows, cols: width, errors: [], ended: true });
+        expect(result.dots.every((b, i) => b === (window.bits[i - result.top * W] ?? 0)), name).toBe(true);
+      }
+    }
+  }
+});
+
+test('one millimetre ticks mirror across the centre and the top arrow stays separate on tiny labels', () => {
+  click('#testPattern');
+  const row = y => [...window.bits.slice(320 * y + 8, 320 * y + 312)];
+  expect(row(10)).toEqual(row(85));
+  expect(row(10)).toEqual(row(10).reverse());
+  expect(row(10).slice(12, -12).join('')).toBe('00011000'.repeat(35));
+  input('#labelLen', 10);
+  input('#labelH', 4);
+  const tiny = y => [...window.bits.slice((y + 8) * 80 + 8, (y + 8) * 80 + 72)];
+  expect(tiny(4).slice(15, 24).some(Boolean)).toBe(false);
+  expect(tiny(5).slice(15, 24).join('')).toBe('000010000');
+  expect(tiny(10).slice(15, 24).some(Boolean)).toBe(false);
+  const normal = window.printBitmap().rows;
+  change('#orient', 'ccw');
+  expect(window.printBitmap().rows).not.toEqual(normal);
+});
+
+test('a pattern bypasses design errors alone and sends one copy over the device path after explicit connection', async () => {
+  const device = virtualDevice('Calibration');
+  const requestDevice = vi.fn().mockResolvedValue(device);
+  vi.spyOn(window, 'navigator', 'get').mockReturnValue({ bluetooth: { requestDevice } });
+  window.loadDesign({ ...empty, border: true, elements: [line(-2, 4), { type: 'qr', x: 2, y: 2, w: 8, h: 8, text: '', ecc: 'M' }] });
+  const original = window.snapshot('draft');
+  expect($('#qrError').hidden).toBe(false);
+  input('#copies', 30);
+  click('#testPattern');
+  await window.send(false);
+  expect(requestDevice).not.toHaveBeenCalled();
+  expect($('#qrError').hidden).toBe(true);
+  const preview = await window.previewPrint(30);
+  expect(preview.job.copies).toBe(1);
+  expect(preview.warnings).toEqual([]);
+  click('#closePreview');
+  await $('#connectBtn').onclick();
+  expect(device.job.packets).toBe(0);
+  for (const [selector, value, previewAllowed] of [
+    ['#labelLen', '', false], ['#labelH', 30, true], ['#offsetX', 0.1, false], ['#offsetX', 3, true],
+  ]) {
+    input(selector, value);
+    expect($('#printBtn').disabled).toBe(true);
+    expect($('#previewBtn').disabled).toBe(!previewAllowed);
+    await window.send(false);
+    expect(device.job.packets).toBe(0);
+    preset('192:12x40');
+    click('#resetCalibration');
+  }
+  await window.send(false);
+  expect(device.job.printed).toBe(1);
+  expect(device.job.raster).toEqual(preview.job.raster);
+  click('#testPattern');
+  expect(window.snapshot('draft')).toEqual(original);
+  expect($('#qrError').hidden).toBe(false);
+  expect($('#printBtn').disabled).toBe(true);
+  expect($('#copies').value).toBe('30');
 });
 
 test('stock is offered on every compatible printer, with a stable unique template ID', () => {
