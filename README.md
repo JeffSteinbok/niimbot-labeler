@@ -8,10 +8,20 @@ Double-click `start.command`. It serves this folder on `http://localhost:8765/` 
 
 ## Features
 
-- Printers: D11 / D110 (12 mm head) and D101 (24 mm head), with the classic and newer (B1-style) protocols.
-- Preset and custom label sizes in millimetres, normal or flipped 180°.
+- Printers: D101 (24 mm head, the default) and D11 / D110 (12 mm head). The protocol follows the printer (newer/B1-style for D101, classic for D11/D110) until you pick one under Troubleshooting.
+- Label types grouped by printer (rectangle, round, cable flag, transparent) plus custom sizes in millimetres, normal or flipped 180°. New labels start at 12 × 40 mm. The preview shows the label's outline, including the cable tail, and shades anything the head can't print.
 - Text, QR codes, icons and images, with move, duplicate and layering. Images are converted to black and white with an adjustable threshold.
 - Copies and print darkness.
+
+## Adding a label you own
+
+Add a row to `LABELS` in `labels.js`; the comments there describe each field. For example, a 19 × 35 mm rectangle:
+
+```js
+{ id: '19x35', len: 35, h: 19 },
+```
+
+`h` is the width across the print head (the first number on Niimbot listings) and `len` is the length along the feed. It appears under every printer whose rolls can be that wide.
 
 ## Saved data
 

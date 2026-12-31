@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Labeler</title>
+<link rel="icon" href="data:,">
 <script src="qrcode.js"></script>
+<script src="labels.js"></script>
 <style>
   :root {
     --bg: #f4f4f1; --panel: #ffffff; --ink: #1c1c1a; --muted: #6d6d68; --line: #e2e2dc;
@@ -21,7 +23,7 @@
   .pill.ok { background: #e2f3e9; color: var(--ok); }
   .pill.busy { background: #e6ecfd; color: var(--accent); }
   .pill.err { background: #fbe7e3; color: var(--danger); }
-  main { flex: 1; display: grid; grid-template-columns: 250px 1fr 280px; min-height: 0; }
+  main { flex: 1; display: grid; grid-template-columns: 250px minmax(0, 1fr) 280px; min-height: 0; }
   aside, .center { padding: 16px; overflow: auto; }
   aside.left { border-right: 1px solid var(--line); background: var(--panel); }
   aside.right { border-left: 1px solid var(--line); background: var(--panel); }
@@ -46,7 +48,8 @@
   .toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
   .toolbar .spacer { flex: 1; }
   .stage { background: repeating-conic-gradient(#e9e9e4 0 25%, #f1f1ed 0 50%) 0 0 / 16px 16px; border: 1px solid var(--line); border-radius: 10px; padding: 32px; display: flex; justify-content: center; align-items: center; min-height: 240px; overflow: auto; }
-  #view { display: block; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 6px 20px rgba(0,0,0,.08); border-radius: 4px; cursor: default; touch-action: none; }
+  #view { display: block; flex: none; filter: drop-shadow(0 2px 8px rgba(0,0,0,.14)); cursor: default; touch-action: none; }
+  .warn { color: var(--danger); font-size: 12px; line-height: 1.45; margin: 6px 0; }
   .hint { font-size: 12px; color: var(--muted); margin: 10px 2px 0; }
   .printbar { margin-top: 18px; display: flex; gap: 14px; align-items: end; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
   .printbar label { margin-top: 0; }
@@ -94,6 +97,8 @@
         <div><label>Length (mm)</label><input id="labelLen" type="number" min="10" max="200" step="1"></div>
         <div><label>Height (mm)</label><input id="labelH" type="number" min="4" max="30" step="0.5"></div>
       </div>
+      <p id="labelWarn" class="warn" hidden></p>
+      <p id="labelNote" class="muted" hidden></p>
       <label class="check"><input type="checkbox" id="border"> Border around label</label>
     </section>
 
@@ -109,16 +114,13 @@
     <section>
       <h2>Printer</h2>
       <label>Model</label>
-      <select id="model">
-        <option value="96">D11 / D110 (12 mm head)</option>
-        <option value="192">D101 (24 mm head)</option>
-      </select>
+      <select id="model"></select>
       <details style="margin-top:12px">
         <summary>Troubleshooting</summary>
         <label>Protocol</label>
         <select id="protocol">
           <option value="v1">Classic (D11, D110)</option>
-          <option value="v2">Newer (B1-style)</option>
+          <option value="v2">Newer (B1-style, D101)</option>
         </select>
         <label>Orientation</label>
         <select id="orient">
@@ -145,7 +147,7 @@
       <button id="clearBtn">Clear all</button>
     </div>
     <div class="stage" id="stage"><canvas id="view"></canvas></div>
-    <p class="hint">Drag to move, and drag the corner handle to resize. Arrow keys nudge (hold Shift for bigger steps). Type <b>{date}</b> in any text to insert today's date. The preview shows exactly what will print.</p>
+    <p class="hint">Drag to move, and drag the corner handle to resize. Arrow keys nudge (hold Shift for bigger steps). Type <b>{date}</b> in any text to insert today's date. The white area of the preview is what will print.</p>
 
     <div class="printbar">
       <div class="field"><label>Copies</label><input id="copies" type="number" min="1" max="99" value="1"></div>
@@ -244,11 +246,11 @@ const Printer = {
     return msg;
   },
 
-  async printBitmap({ rows, width }, { density, copies, protocol }, onProgress) {
+  async printBitmap({ rows, width }, { density, copies, protocol, labelType }, onProgress) {
     const u16 = n => [(n >> 8) & 255, n & 255];
     const height = rows.length;
     await this.tx(0x21, [density], 0x31);            // set density
-    await this.tx(0x23, [1], 0x33);                  // label type: gap
+    await this.tx(0x23, [labelType], 0x33);          // label type: 1 gap, 5 transparent
     if (protocol === 'v2') {
       await this.tx(0x01, [...u16(copies), 0, 0, 0, 0, 0], 0x02);   // start print (7-byte)
       await this.tx(0x03, [1], 0x04);                               // start page
@@ -295,9 +297,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 //  Design state
 // ============================================================================
 const DPMM = 8;   // 203 dpi
-const PRESETS = [
-  [30, 14], [30, 12], [40, 12], [22, 14], [26, 15], [50, 14], [75, 12], [109, 12.5],
-];
 const FONTS = [
   ['-apple-system, "Helvetica Neue", Arial, sans-serif', 'System sans'],
   ['"Helvetica Neue", Helvetica, Arial, sans-serif', 'Helvetica'],
@@ -313,12 +312,36 @@ const FONTS = [
 const ICONS = ['★','☆','♥','✓','✗','⚠','⚡','☎','✉','⌂','✂','✈','☕','⚙','♻','❄','☀','☂','♫','➜','☐','☑','✿','☺'];
 
 let uid = 1;
-const S = { len: 30, h: 12, border: false, elements: [], sel: null };
+const S = { label: '12x40', len: 40, h: 12, border: false, elements: [], sel: null };
 
+const currentHead = () => +document.getElementById('model').value;
+const printerFor = head => PRINTERS.find(p => p.head === head);
+const labelDef = () => LABELS.find(l => l.id === S.label) || null;
+const fitsPrinter = (l, p) => l.h <= p.maxStock;
+// The catalog entry a bare size stands for (older designs, typed sizes). Never guesses a shape or media.
+const matchLabel = (len, h) => (LABELS.find(l => l.len === len && l.h === h && !l.shape && !l.media) || {}).id || null;
+
+// W x H is the printable area in dots; `top` is the unprintable strip above it on the label.
 const dims = () => {
-  const head = +document.getElementById('model').value;
-  return { W: Math.round(S.len * DPMM), H: Math.min(Math.round(S.h * DPMM), head), head };
+  const head = currentHead(), full = Math.round(S.h * DPMM);
+  const H = Math.min(full, head);
+  return { W: Math.round(S.len * DPMM), H, head, full, top: Math.floor((full - H) / 2) };
 };
+
+// Boxes (printable-area dots) that content belongs in: flag faces, circles, or the whole label.
+function areas() {
+  const { W, H, top } = dims(), def = labelDef();
+  const box = (x, y, w, h) => {
+    const x0 = Math.max(0, Math.round(x)), y0 = Math.max(0, Math.round(y - top));
+    return { x: x0, y: y0, w: Math.min(W, Math.round(x + w)) - x0, h: Math.min(H, Math.round(y - top + h)) - y0 };
+  };
+  if (def && def.panels) return def.panels.map(p => box(...p.map(v => v * DPMM)));
+  if (def && def.circles) {
+    const s = def.circles.d * DPMM * Math.SQRT1_2;
+    return def.circles.at.map(cx => box(cx * DPMM - s / 2, (S.h * DPMM - s) / 2, s, s));
+  }
+  return [{ x: 0, y: 0, w: W, h: H }];
+}
 
 function newText(props = {}) {
   const { W, H } = dims();
@@ -334,7 +357,7 @@ const design = document.createElement('canvas');
 const dctx = design.getContext('2d', { willReadFrequently: true });
 const view = document.getElementById('view');
 const vctx = view.getContext('2d');
-let scale = 3, bits = null;
+let scale = 3, bits = null, originX = 0, originY = 0;   // origin: printable area inside the preview
 const imgCache = new Map();   // src -> HTMLImageElement
 
 function fontStr(el, size) { return `${el.italic ? 'italic ' : ''}${el.bold ? 700 : 400} ${size}px ${el.font}`; }
@@ -448,7 +471,7 @@ function render() {
     else if (el.type === 'qr') drawQR(dctx, el);
     else if (el.type === 'image') drawImage(dctx, el);
   }
-  if (S.border) { dctx.strokeStyle = '#000'; dctx.lineWidth = 3; dctx.strokeRect(1.5, 1.5, W - 3, H - 3); }
+  if (S.border) drawBorder(dctx);
 
   // binarize — this is exactly what the printer gets
   const d = dctx.getImageData(0, 0, W, H), p = d.data;
@@ -462,14 +485,11 @@ function render() {
   dctx.putImageData(d, 0, 0);
 
   // view
-  const avail = document.getElementById('stage').clientWidth - 64;
-  scale = Math.max(1, Math.min(6, Math.floor(avail / W)));
-  view.width = W * scale; view.height = H * scale;
-  vctx.imageSmoothingEnabled = false;
-  vctx.drawImage(design, 0, 0, W * scale, H * scale);
+  drawPreview();
   for (const el of S.elements) {
     const on = el.id === S.sel;
     vctx.save();
+    vctx.translate(originX, originY);
     vctx.setLineDash(on ? [5, 4] : [2, 4]);
     vctx.strokeStyle = on ? '#2f5bea' : 'rgba(47,91,234,.3)';
     vctx.lineWidth = on ? 1.5 : 1;
@@ -480,7 +500,77 @@ function render() {
     }
     vctx.restore();
   }
+  syncLabelInfo();
   save();
+}
+
+function drawBorder(ctx) {
+  const { W, H } = dims(), def = labelDef();
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  if (def && def.panels) for (const a of areas()) ctx.strokeRect(a.x + 1.5, a.y + 1.5, a.w - 3, a.h - 3);
+  else if (def && def.circles) {
+    const { top, full } = dims(), r = Math.min(def.circles.d * DPMM, H) / 2 - 2;
+    for (const cx of def.circles.at) { ctx.beginPath(); ctx.arc(cx * DPMM, full / 2 - top, r, 0, 2 * Math.PI); ctx.stroke(); }
+  }
+  else ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+}
+
+// The physical label (outline, tail, unprintable strips) with the printable bitmap on top. Screen only.
+function drawPreview() {
+  const { W, H, full, top } = dims(), def = labelDef();
+  const PAD = 2, tail = def && def.tail ? def.tail.len * DPMM : 0;
+  const flipped = document.getElementById('orient').value === 'ccw';
+  const fit = (document.getElementById('stage').clientWidth - 66 - 2 * PAD) / (W + tail);
+  scale = fit >= 1 ? Math.min(6, Math.floor(fit), Math.floor(420 / full) || 1) : Math.max(0.25, fit);
+  view.width = Math.round((W + tail) * scale) + 2 * PAD;
+  view.height = Math.round(full * scale) + 2 * PAD;
+  const left = PAD + (flipped ? tail * scale : 0);
+  originX = left; originY = PAD + top * scale;
+
+  const rr = (x, y, w, h, r) => { const p = new Path2D(); p.roundRect(x, y, w, h, r * scale); return p; };
+  const stroke = (path, color, dash = []) => { vctx.setLineDash(dash); vctx.strokeStyle = color; vctx.lineWidth = 1; vctx.stroke(path); };
+  const w = W * scale, h = full * scale;
+  vctx.imageSmoothingEnabled = scale < 1;
+  vctx.save();
+  vctx.translate(left, PAD);
+
+  // die-cut: two flag faces for cable labels, otherwise one rounded rectangle
+  const body = new Path2D();
+  if (def && def.shape === 'cable') { body.addPath(rr(0, 0, w / 2, h, 16)); body.addPath(rr(w / 2, 0, w / 2, h, 16)); }
+  else body.addPath(rr(0, 0, w, h, 12));
+
+  if (tail) {
+    const th = def.tail.h * DPMM * scale;
+    const path = rr(flipped ? -tail * scale : w - 8 * scale, (h - th) / 2, (tail + 8) * scale, th, 6);
+    vctx.fillStyle = '#fff'; vctx.fill(path); stroke(path, '#777');
+    vctx.fillStyle = '#999'; vctx.font = '11px system-ui'; vctx.textAlign = 'center'; vctx.textBaseline = 'middle';
+    vctx.fillText('tail · not printed', flipped ? -tail * scale / 2 : w + tail * scale / 2, h / 2);
+  }
+
+  vctx.save();
+  vctx.clip(body);
+  vctx.fillStyle = '#dcdcd6'; vctx.fillRect(0, 0, w, h);       // unprintable
+  vctx.drawImage(design, 0, top * scale, w, H * scale);
+  if (def && def.circles) {                                    // shade the backing around the circles
+    const outside = new Path2D(body);
+    for (const cx of def.circles.at) {
+      const x = cx * DPMM * scale, r = def.circles.d * DPMM * scale / 2;
+      outside.moveTo(x + r, h / 2); outside.arc(x, h / 2, r, 0, 2 * Math.PI);
+    }
+    vctx.fillStyle = 'rgba(190,190,180,.55)'; vctx.fill(outside, 'evenodd');
+    for (const cx of def.circles.at) {
+      const c = new Path2D(); c.arc(cx * DPMM * scale, h / 2, def.circles.d * DPMM * scale / 2, 0, 2 * Math.PI); stroke(c, '#777');
+    }
+  }
+  vctx.restore();
+  stroke(body, '#777');
+
+  if (def && def.panels) {
+    for (const [x, y, pw, ph] of def.panels) stroke(rr(x * DPMM * scale, y * DPMM * scale, pw * DPMM * scale, ph * DPMM * scale, 8), 'rgba(47,91,234,.35)', [3, 3]);
+    const fold = new Path2D(); fold.moveTo(w / 2, 0); fold.lineTo(w / 2, h);
+    vctx.setLineDash([6, 4]); vctx.strokeStyle = '#c23b22'; vctx.lineWidth = 2; vctx.stroke(fold);
+  }
+  vctx.restore();
 }
 
 // ============================================================================
@@ -509,8 +599,9 @@ function printBitmap() {
 //  Canvas interaction
 // ============================================================================
 let drag = null;
+const pointer = e => ({ x: (e.offsetX - originX) / scale, y: (e.offsetY - originY) / scale });
 view.addEventListener('pointerdown', e => {
-  const x = e.offsetX / scale, y = e.offsetY / scale;
+  const { x, y } = pointer(e);
   const s = sel();
   if (s && Math.abs(x - (s.x + s.w)) * scale < 10 && Math.abs(y - (s.y + s.h)) * scale < 10) {
     drag = { mode: 'resize', el: s, sx: x, sy: y, ow: s.w, oh: s.h };
@@ -524,7 +615,7 @@ view.addEventListener('pointerdown', e => {
   render();
 });
 view.addEventListener('pointermove', e => {
-  const x = e.offsetX / scale, y = e.offsetY / scale;
+  const { x, y } = pointer(e);
   if (!drag) {
     const s = sel();
     const onHandle = s && Math.abs(x - (s.x + s.w)) * scale < 10 && Math.abs(y - (s.y + s.h)) * scale < 10;
@@ -614,9 +705,11 @@ function buildProps() {
   const rep = document.getElementById('replaceImg');
   if (rep) rep.onclick = () => pickImage(src => { el.src = src; render(); });
   document.getElementById('fillBtn').onclick = () => {
-    const { W, H } = dims();
-    if (el.type === 'qr') { const s = H - 4; Object.assign(el, { x: 2, y: 2, w: s, h: s }); }
-    else Object.assign(el, { x: 2, y: 2, w: W - 4, h: H - 4 });
+    // fill the flag face or circle the element is in
+    const gap = a => Math.abs(a.x + a.w / 2 - el.x - el.w / 2);
+    const a = areas().reduce((best, c) => gap(c) < gap(best) ? c : best);
+    if (el.type === 'qr') { const s = Math.min(a.w, a.h) - 4; Object.assign(el, { x: a.x + 2, y: a.y + 2, w: s, h: s }); }
+    else Object.assign(el, { x: a.x + 2, y: a.y + 2, w: a.w - 4, h: a.h - 4 });
     syncGeomInputs(el); render();
   };
   document.getElementById('frontBtn').onclick = () => {
@@ -652,11 +745,11 @@ function pickImage(cb) {
 }
 
 document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
-  const { W, H } = dims();
+  const a = areas()[0], side = Math.min(a.w, a.h) - 4;
   const t = b.dataset.add;
-  if (t === 'text') add(newText({ text: 'Text', y: 4, h: Math.min(H - 8, 48) }));
-  if (t === 'qr') add({ id: uid++, type: 'qr', x: 2, y: 2, w: H - 4, h: H - 4, text: 'https://example.com', ecc: 'M' });
-  if (t === 'image') pickImage(src => add({ id: uid++, type: 'image', x: 2, y: 2, w: Math.min(W - 4, H * 1.5), h: H - 4, src, threshold: 128, dither: false, invert: false }));
+  if (t === 'text') add(newText({ text: 'Text', x: a.x + 4, y: a.y + 4, w: a.w - 8, h: Math.min(a.h - 8, 48) }));
+  if (t === 'qr') add({ id: uid++, type: 'qr', x: a.x + 2, y: a.y + 2, w: side, h: side, text: 'https://example.com', ecc: 'M' });
+  if (t === 'image') pickImage(src => add({ id: uid++, type: 'image', x: a.x + 2, y: a.y + 2, w: Math.min(a.w - 4, a.h * 1.5), h: a.h - 4, src, threshold: 128, dither: false, invert: false }));
 });
 
 const iconMenu = document.getElementById('iconMenu');
@@ -665,8 +758,8 @@ document.getElementById('iconBtn').onclick = e => { e.stopPropagation(); iconMen
 document.addEventListener('click', () => iconMenu.hidden = true);
 iconMenu.onclick = e => {
   const ic = e.target.dataset.icon; if (!ic) return;
-  const { H } = dims();
-  add(newText({ text: ic + '︎', font: '"Apple Symbols", "Segoe UI Symbol", sans-serif', bold: false, x: 2, y: 2, w: H - 4, h: H - 4 }));
+  const a = areas()[0], side = Math.min(a.w, a.h) - 4;
+  add(newText({ text: ic + '︎', font: '"Apple Symbols", "Segoe UI Symbol", sans-serif', bold: false, x: a.x + 2, y: a.y + 2, w: side, h: side }));
 };
 document.getElementById('dupBtn').onclick = () => { const s = sel(); if (s) add({ ...s, id: uid++, x: s.x + 8, y: s.y + 4 }); };
 document.getElementById('delBtn').onclick = removeSel;
@@ -676,29 +769,59 @@ document.getElementById('clearBtn').onclick = () => { S.elements = []; S.sel = n
 //  Label size
 // ============================================================================
 const presetSel = document.getElementById('labelPreset');
-presetSel.innerHTML = PRESETS.map(([l, h]) => `<option value="${l}x${h}">${l} × ${h} mm</option>`).join('') + `<option value="custom">Custom size</option>`;
+const modelSel = document.getElementById('model');
+const labelName = l => `${l.h} × ${l.len + (l.tail ? l.tail.len : 0)} mm` +
+  [l.media === 'transparent' && 'transparent', l.note].filter(Boolean).map(t => ` · ${t}`).join('');
+modelSel.innerHTML = PRINTERS.map(p => `<option value="${p.head}">${p.name} (${p.headMm} mm head)</option>`).join('');
+presetSel.innerHTML = PRINTERS.map(p => `<optgroup label="${p.name}">` +
+  LABELS.filter(l => fitsPrinter(l, p)).map(l => `<option value="${p.head}:${l.id}">${labelName(l)}</option>`).join('') +
+  '</optgroup>').join('') + `<option value="custom">Custom size</option>`;
+
+// Select the current label, under the current printer when that printer lists it.
+function syncPicker() {
+  const values = [...presetSel.options].map(o => o.value);
+  presetSel.value = values.find(v => v === `${currentHead()}:${S.label}`) ||
+    values.find(v => v.split(':')[1] === S.label) || 'custom';
+}
+function syncLabelInfo() {
+  const p = printerFor(currentHead()), def = labelDef();
+  const warn = document.getElementById('labelWarn'), note = document.getElementById('labelNote');
+  warn.textContent = S.h <= p.headMm ? '' :
+    (S.h > p.maxStock ? `The ${p.name} takes rolls up to ${p.maxStock} mm wide. ` : '') +
+    `This label is ${S.h} mm across but the ${p.name} head prints ${p.headMm} mm, so the shaded edges are cut off.`;
+  note.textContent = def && def.shape === 'cable'
+    ? `Keep content inside the two flag faces; they fold together at the red line. The ${def.tail.len} mm tail wraps the cable.`
+    : '';
+  warn.hidden = !warn.textContent; note.hidden = !note.textContent;
+}
 function syncSizeInputs() {
   document.getElementById('labelLen').value = S.len;
   document.getElementById('labelH').value = S.h;
   document.getElementById('border').checked = S.border;
-  const k = `${S.len}x${S.h}`;
-  presetSel.value = PRESETS.some(([l, h]) => `${l}x${h}` === k) ? k : 'custom';
+  syncPicker();
+}
+function selectPrinter(head) {
+  modelSel.value = head;
+  localStorage.setItem('labeler.model', head);
+  if (!localStorage.getItem('labeler.protocol')) document.getElementById('protocol').value = printerFor(+head).protocol;
 }
 presetSel.onchange = () => {
-  if (presetSel.value === 'custom') return;
-  const [l, h] = presetSel.value.split('x').map(Number);
-  setSize(l, h);
+  if (presetSel.value === 'custom') { S.label = null; buildProps(); render(); return; }
+  const [head, id] = presetSel.value.split(':');
+  if (+head !== currentHead()) selectPrinter(head);
+  const l = LABELS.find(l => l.id === id);
+  setSize(l.len, l.h, false, l.id);
 };
 document.getElementById('labelLen').oninput = e => setSize(+e.target.value || S.len, S.h, true);
 document.getElementById('labelH').oninput = e => setSize(S.len, +e.target.value || S.h, true);
 document.getElementById('border').onchange = e => { S.border = e.target.checked; render(); };
-document.getElementById('model').onchange = () => { localStorage.setItem('labeler.model', document.getElementById('model').value); render(); };
+modelSel.onchange = () => { selectPrinter(modelSel.value); syncPicker(); buildProps(); render(); };
 document.getElementById('protocol').onchange = e => localStorage.setItem('labeler.protocol', e.target.value);
-document.getElementById('orient').onchange = e => localStorage.setItem('labeler.orient', e.target.value);
+document.getElementById('orient').onchange = e => { localStorage.setItem('labeler.orient', e.target.value); render(); };
 
-function setSize(len, h, fromInput) {
+function setSize(len, h, fromInput, label = matchLabel(len, h)) {
   const before = dims();
-  S.len = len; S.h = h;
+  S.len = len; S.h = h; S.label = label;
   const after = dims();
   // keep elements that were spanning the label spanning the new size
   for (const el of S.elements) {
@@ -706,7 +829,7 @@ function setSize(len, h, fromInput) {
     if (el.y + el.h >= before.H - 4) el.h = Math.max(8, after.H - el.y - (before.H - el.y - el.h));
     if (el.type === 'qr') el.w = el.h = Math.min(el.w, el.h);
   }
-  if (!fromInput) syncSizeInputs(); else presetSel.value = PRESETS.some(([l, hh]) => l === len && hh === h) ? `${len}x${h}` : 'custom';
+  if (!fromInput) syncSizeInputs(); else syncPicker();
   buildProps(); render();
 }
 
@@ -729,13 +852,19 @@ const STARTERS = [
   { name: 'Name tag', len: 50, h: 14, border: true, elements: [
     { type: 'text', x: 10, y: 6, w: 380, h: 58, text: 'Your Name', bold: true, font: FONTS[2][0] },
     { type: 'text', x: 10, y: 64, w: 380, h: 26, text: 'Team / Role', bold: false, font: FONTS[2][0] } ] },
+  { name: 'Cable flag', label: 'cable-12.5x109', len: 74, h: 12.5, border: false, elements: [
+    { type: 'text', x: 14, y: 8, w: 271, h: 80, text: 'Router', bold: true },
+    { type: 'text', x: 308, y: 8, w: 271, h: 80, text: 'Router', bold: true } ] },
 ];
 const userTpls = () => JSON.parse(localStorage.getItem('labeler.templates') || '[]');
 function snapshot(name) {
-  return { name, len: S.len, h: S.h, border: S.border, elements: S.elements.map(({ id, ...rest }) => rest) };
+  return { name, label: S.label, len: S.len, h: S.h, border: S.border, elements: S.elements.map(({ id, ...rest }) => rest) };
 }
 function loadDesign(t) {
   S.len = t.len; S.h = t.h; S.border = !!t.border; S.sel = null;
+  // designs saved before label types have no `label`; a catalog entry whose size changed is custom
+  const def = LABELS.find(l => l.id === t.label);
+  S.label = t.label === undefined ? matchLabel(t.len, t.h) : def && def.len === t.len && def.h === t.h ? def.id : null;
   S.elements = t.elements.map(e => e.type === 'text' ? newText({ ...e, id: uid++ }) : { ...e, id: uid++ });
   syncSizeInputs(); buildProps(); render();
 }
@@ -804,7 +933,8 @@ document.getElementById('printBtn').onclick = async () => {
   const btn = document.getElementById('printBtn'); btn.disabled = true;
   const copies = Math.max(1, Math.min(99, +document.getElementById('copies').value || 1));
   const opts = { density: +document.getElementById('density').value, copies,
-                 protocol: document.getElementById('protocol').value };
+                 protocol: document.getElementById('protocol').value,
+                 labelType: labelDef() && labelDef().media === 'transparent' ? 5 : 1 };
   try {
     render();
     progress.textContent = 'Sending…';
@@ -826,9 +956,10 @@ if (!navigator.bluetooth) { document.getElementById('btBanner').hidden = false; 
 for (const [k, id] of [['labeler.model', 'model'], ['labeler.protocol', 'protocol'], ['labeler.orient', 'orient']]) {
   const v = localStorage.getItem(k); if (v) document.getElementById(id).value = v;
 }
+if (!localStorage.getItem('labeler.protocol')) document.getElementById('protocol').value = printerFor(currentHead()).protocol;
 listTemplates();
 const saved = JSON.parse(localStorage.getItem('labeler.current') || 'null');
-loadDesign(saved && saved.elements ? saved : STARTERS[1]);
+loadDesign(saved && saved.elements ? saved : STARTERS[0]);   // 12 × 40 for a new label
 window.addEventListener('resize', render);
 document.fonts && document.fonts.ready.then(render);
 </script>
