@@ -23,7 +23,7 @@
   .pill.ok { background: #e2f3e9; color: var(--ok); }
   .pill.busy { background: #e6ecfd; color: var(--accent); }
   .pill.err { background: #fbe7e3; color: var(--danger); }
-  main { flex: 1; display: grid; grid-template-columns: 250px minmax(0, 1fr) 280px; min-height: 0; }
+  main { flex: 1; display: grid; grid-template-columns: 264px minmax(0, 1fr) 280px; min-height: 0; }
   aside, .center { padding: 16px; overflow: auto; }
   aside.left { border-right: 1px solid var(--line); background: var(--panel); }
   aside.right { border-left: 1px solid var(--line); background: var(--panel); }
@@ -37,6 +37,7 @@
   }
   textarea { resize: vertical; min-height: 64px; }
   input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
+  #model { font-size: 12px; padding-left: 2px; padding-right: 0; }
   button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
   button:hover { background: #f6f6f3; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
@@ -246,7 +247,24 @@ const Printer = {
     return msg;
   },
 
-  async printBitmap({ rows, width }, { density, copies, protocol, labelType }, onProgress) {
+  // One packet per run of identical rows: 0x84 for blank runs, 0x85 otherwise (as niimbluelib sends them).
+  // `head` sets the three per-row black-dot counts, one for each third of the print head.
+  rowPackets(rows, head) {
+    const chunk = head / 24, out = [];
+    const ones = bytes => bytes.reduce((n, b) => { for (; b; b >>= 1) n += b & 1; return n; }, 0);
+    for (let y = 0, n; y < rows.length; y += n) {
+      const row = rows[y];
+      for (n = 1; n < 255 && y + n < rows.length && rows[y + n].every((b, i) => b === row[i]); n++);
+      const pos = [(y >> 8) & 255, y & 255];
+      const counts = [0, 1, 2].map(i => ones(row.subarray(i * chunk, (i + 1) * chunk)));
+      out.push({ end: y + n, bytes: row.some(b => b)
+        ? this.packet(0x85, [...pos, ...counts, n, ...row])
+        : this.packet(0x84, [...pos, n]) });
+    }
+    return out;
+  },
+
+  async printBitmap({ rows, width, head }, { density, copies, protocol, labelType }, onProgress) {
     const u16 = n => [(n >> 8) & 255, n & 255];
     const height = rows.length;
     await this.tx(0x21, [density], 0x31);            // set density
@@ -262,9 +280,10 @@ const Printer = {
       try { await this.tx(0x15, u16(copies), 0x16, 800); } catch (e) { /* not all firmware has quantity */ }
     }
 
-    for (let y = 0; y < height; y++) {
-      await this.write(this.packet(0x85, [...u16(y), 0, 0, 0, 1, ...rows[y]]));
-      if (y % 8 === 7) { await sleep(4); onProgress && onProgress(y / height); }
+    for (const p of this.rowPackets(rows, head)) {
+      await this.write(p.bytes);
+      await sleep(10);        // writes are unacknowledged; sending faster can lose rows
+      onProgress && onProgress(p.end / height);
     }
 
     let ok = false;
@@ -579,11 +598,12 @@ function drawPreview() {
 function printBitmap() {
   const { W, H, head } = dims();
   const ccw = document.getElementById('orient').value === 'ccw';
-  const off = Math.floor((head - H) / 2), bpr = head / 8;
+  // Send only the label's width (whole bytes), not the whole head: niimblue does the same.
+  const width = Math.min(head, Math.ceil(H / 8) * 8), off = Math.floor((width - H) / 2);
   const rows = [];
   for (let r = 0; r < W; r++) {
-    const row = new Uint8Array(bpr);
-    for (let c = 0; c < head; c++) {
+    const row = new Uint8Array(width / 8);
+    for (let c = 0; c < width; c++) {
       const yy = c - off;
       if (yy < 0 || yy >= H) continue;
       const x = ccw ? W - 1 - r : r;
@@ -592,7 +612,7 @@ function printBitmap() {
     }
     rows.push(row);
   }
-  return { rows, width: head };
+  return { rows, width, head };
 }
 
 // ============================================================================
@@ -772,7 +792,7 @@ const presetSel = document.getElementById('labelPreset');
 const modelSel = document.getElementById('model');
 const labelName = l => `${l.h} × ${l.len + (l.tail ? l.tail.len : 0)} mm` +
   [l.media === 'transparent' && 'transparent', l.note].filter(Boolean).map(t => ` · ${t}`).join('');
-modelSel.innerHTML = PRINTERS.map(p => `<option value="${p.head}">${p.name} (${p.headMm} mm head)</option>`).join('');
+modelSel.innerHTML = PRINTERS.map(p => `<option value="${p.head}">${p.name} (prints up to ${p.headMm} mm wide)</option>`).join('');
 presetSel.innerHTML = PRINTERS.map(p => `<optgroup label="${p.name}">` +
   LABELS.filter(l => fitsPrinter(l, p)).map(l => `<option value="${p.head}:${l.id}">${labelName(l)}</option>`).join('') +
   '</optgroup>').join('') + `<option value="custom">Custom size</option>`;
@@ -788,7 +808,7 @@ function syncLabelInfo() {
   const warn = document.getElementById('labelWarn'), note = document.getElementById('labelNote');
   warn.textContent = S.h <= p.headMm ? '' :
     (S.h > p.maxStock ? `The ${p.name} takes rolls up to ${p.maxStock} mm wide. ` : '') +
-    `This label is ${S.h} mm across but the ${p.name} head prints ${p.headMm} mm, so the shaded edges are cut off.`;
+    `This label is ${S.h} mm across but the ${p.name} prints up to ${p.headMm} mm wide, so ${(S.h - p.headMm) / 2} mm at each shaded edge won't print.`;
   note.textContent = def && def.shape === 'cable'
     ? `Keep content inside the two flag faces; they fold together at the red line. The ${def.tail.len} mm tail wraps the cable.`
     : '';

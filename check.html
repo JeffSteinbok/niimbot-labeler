@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Labeler print check</title>
+<pre id="out">Running… keep this tab visible.</pre>
+<p>Bitmap rebuilt from the packets (leading edge on the left):</p>
+<canvas id="bitmap" width="592" height="100" style="border:1px solid #999"></canvas>
+<script>
+// Prints the sample cable label from index.html to a fake printer, rebuilds the bitmap from the
+// packets it sends, and checks that every dot lands on a flag face. The app runs with empty in-memory
+// storage, so saved templates and settings are never read or written.
+const memoryStorage = `<script>Object.defineProperty(window, 'localStorage', { value: {
+  data: {}, getItem(k) { return k in this.data ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); } } });<\/script>`;
+
+// Number of connected groups of dots.
+function shapes(dots) {
+  const left = new Set(dots.map(d => d.join()));
+  let n = 0;
+  for (const start of left) {
+    n++;
+    const todo = [start];
+    left.delete(start);
+    while (todo.length) {
+      const [x, y] = todo.pop().split(',').map(Number);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        const k = [x + dx, y + dy].join();
+        if (left.delete(k)) todo.push(k);
+      }
+    }
+  }
+  return n;
+}
+function draw(dots) {
+  const c = document.getElementById('bitmap'), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#000'; dots.forEach(([x, y]) => g.fillRect(x, y, 1, 1));
+}
+(async () => {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'width:1100px;height:800px;visibility:hidden';
+  const results = [];
+  const check = (ok, what) => results.push(`${ok ? 'PASS' : 'FAIL'}  ${what}`);
+  try {
+    const html = await (await fetch('index.html', { cache: 'no-store' })).text();
+    await new Promise(r => { frame.onload = r; frame.srcdoc = html.replace('<head>', '<head>' + memoryStorage); document.body.append(frame); });
+    const app = frame.contentWindow.eval.bind(frame.contentWindow);
+    const sent = [];
+    frame.contentWindow.fakeWrite = async bytes => sent.push(Array.from(bytes));
+    app(`Printer.write = fakeWrite;
+         Printer.tx = async (cmd, data) => { await Printer.write(Printer.packet(cmd, data));
+           return { cmd: 0, data: cmd === 0xA3 ? [0, 1] : [1] }; };
+         selectPrinter(192);
+         loadDesign(STARTERS.find(t => t.label === 'cable-12.5x109'));`);
+
+    for (const orient of ['cw', 'ccw']) {
+      sent.length = 0;
+      app(`document.getElementById('orient').value = '${orient}'; render();`);
+      await app(`Printer.printBitmap(printBitmap(), { density: 2, copies: 1, protocol: 'v2', labelType: 1 })`);
+
+      const page = sent.find(p => p[2] === 0x13).slice(4, -3);
+      const rows = page[0] << 8 | page[1], cols = page[2] << 8 | page[3];
+      check(rows === 592 && cols === 104, `${orient}: page is ${rows} rows × ${cols} dots (expect 592 × 104)`);
+
+      // Rebuild the bitmap as label coordinates: x along the feed, y across the 100-dot label.
+      const dots = [], off = (cols - 100) / 2;
+      let next = 0, contiguous = true;
+      for (const p of sent.filter(p => p[2] === 0x84 || p[2] === 0x85)) {
+        const d = p.slice(4, -3), pos = d[0] << 8 | d[1], n = p[2] === 0x84 ? d[2] : d[5];
+        contiguous = contiguous && pos === next;
+        next = pos + n;
+        if (p[2] === 0x84) continue;
+        for (let c = 0; c < cols; c++) if (d[6 + (c >> 3)] & 0x80 >> (c & 7))
+          for (let r = pos; r < pos + n; r++)
+            dots.push(orient === 'cw' ? [r, 99 - (c - off)] : [rows - 1 - r, c - off]);
+      }
+      check(contiguous && next === rows, `${orient}: row packets cover rows 0–${next - 1} with no gaps`);
+
+      const expected = app('bits.reduce((n, b) => n + (b ? 1 : 0), 0)');
+      check(dots.length === expected && expected > 0, `${orient}: ${dots.length} of ${expected} designed dots are sent`);
+      // Flag faces from Niimbot's template for this label, in mm.
+      const faces = app(`labelDef().panels`).map(([x, y, w, h]) => dots.filter(([dx, dy]) =>
+        dx >= x * 8 && dx < (x + w) * 8 && dy >= y * 8 && dy < (y + h) * 8).length);
+      check(faces[0] + faces[1] === dots.length, `${orient}: ${dots.length - faces[0] - faces[1]} dots fall outside the flag faces`);
+      check(faces[0] > 0 && faces[0] === faces[1], `${orient}: both faces carry the same text (${faces.join(' and ')} dots)`);
+
+      // The whole word, not just its first letter: R o u t e r are six separate shapes on each face.
+      const letters = app(`labelDef().panels`).map(([x, , w]) => shapes(dots.filter(([dx]) => dx >= x * 8 && dx < (x + w) * 8)));
+      check(letters.every(n => n === 6), `${orient}: "Router" is complete on both faces (${letters.join(' and ')} letter shapes, expect 6)`);
+      if (orient === 'cw') draw(dots);
+    }
+  } catch (e) {
+    check(false, e.message);
+  } finally {
+    frame.remove();
+  }
+  const failed = results.filter(r => r.startsWith('FAIL')).length;
+  document.getElementById('out').textContent = [failed ? `${failed} FAILED` : 'ALL PASSED', ...results].join('\n');
+  document.title = failed ? 'FAIL' : 'PASS';
+})();
+</script>

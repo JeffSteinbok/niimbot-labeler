@@ -8,10 +8,14 @@ Double-click `start.command`. It serves this folder on `http://localhost:8765/` 
 
 ## Features
 
-- Printers: D101 (24 mm head, the default) and D11 / D110 (12 mm head). The protocol follows the printer (newer/B1-style for D101, classic for D11/D110) until you pick one under Troubleshooting.
+- Printers: D101 (prints up to 24 mm wide, the default) and D11 / D110 (prints up to 12 mm wide). The protocol follows the printer (newer/B1-style for D101, classic for D11/D110) until you pick one under Troubleshooting.
 - Label types grouped by printer (rectangle, round, cable flag, transparent) plus custom sizes in millimetres, normal or flipped 180°. New labels start at 12 × 40 mm. The preview shows the label's outline, including the cable tail, and shades anything the head can't print.
 - Text, QR codes, icons and images, with move, duplicate and layering. Images are converted to black and white with an adjustable threshold.
 - Copies and print darkness.
+
+## Print check
+
+With the server running, open `http://localhost:8765/check.html`. It prints the sample cable label to a fake printer, decodes what would have been sent over Bluetooth, and checks that all of it lands on the two flag faces. It can't tell you what paper does.
 
 ## Adding a label you own
 

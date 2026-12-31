@@ -44,6 +44,13 @@ const LABELS = [
   { id: '20x45', len: 45, h: 20 },
   { id: 'round-20', len: 20, h: 20, shape: 'round', circles: { d: 20, at: [10] }, note: '20 mm circle' },
 
+  // 25 mm stock is 1 mm wider than the D101 prints: 0.5 mm at each edge stays blank
+  { id: '25x25', len: 25, h: 25 },
+  { id: '25x30', len: 30, h: 25 },
+  { id: '25x40', len: 40, h: 25 },
+  { id: '25x50', len: 50, h: 25 },
+  { id: '25x60', len: 60, h: 25 },
+
   { id: 'clear-14x25', len: 25, h: 14, media: 'transparent' },
   { id: 'clear-14x30', len: 30, h: 14, media: 'transparent' },
   { id: 'clear-14x40', len: 40, h: 14, media: 'transparent' },
