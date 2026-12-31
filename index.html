@@ -86,6 +86,9 @@
   .printbar .grow { flex: 1; }
   .printbar button.primary { padding: 9px 22px; font-size: 14px; }
   #progress { font-size: 12px; color: var(--muted); min-height: 1em; }
+  #templateFiles { display: flex; gap: 8px; margin-top: 8px; }
+  #templateFiles button { flex: 1; padding-inline: 4px; }
+  #templateStatus { margin: 6px 0 0; overflow-wrap: anywhere; }
   ul#tplList { list-style: none; padding: 0; margin: 10px 0 0; }
   #tplList li { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
   #tplList li:hover { background: #f4f4f0; }
@@ -158,6 +161,12 @@
         <input id="tplName" type="text" placeholder="Name this design">
         <button id="saveTpl">Save</button>
       </div>
+      <div id="templateFiles">
+        <button id="exportTpl" disabled>Export JSON</button>
+        <button id="importTpl" disabled>Import JSON</button>
+        <input type="file" id="templateFile" accept=".json,application/json" hidden>
+      </div>
+      <p id="templateStatus" role="status"></p>
       <ul id="tplList"></ul>
     </section>
 
@@ -391,6 +400,7 @@ const FONTS = [
   ['"Marker Felt", "Comic Sans MS", cursive', 'Marker'],
   ['"Bradley Hand", "Segoe Print", cursive', 'Handwriting'],
 ];
+const SYMBOL_FONT = '"Apple Symbols", "Segoe UI Symbol", sans-serif';
 const ICONS = ['★','☆','♥','✓','✗','⚠','⚡','☎','✉','⌂','✂','✈','☕','⚙','♻','❄','☀','☂','♫','➜','☐','☑','✿','☺'];
 
 let uid = 1;
@@ -884,7 +894,7 @@ document.addEventListener('click', () => iconMenu.hidden = true);
 iconMenu.onclick = e => {
   const ic = e.target.dataset.icon; if (!ic) return;
   const a = areas()[0], side = Math.min(a.w, a.h) - 4;
-  add(newText({ text: ic + '︎', font: '"Apple Symbols", "Segoe UI Symbol", sans-serif', bold: false, x: a.x + 2, y: a.y + 2, w: side, h: side }));
+  add(newText({ text: ic + '︎', font: SYMBOL_FONT, bold: false, x: a.x + 2, y: a.y + 2, w: side, h: side }));
 };
 document.getElementById('dupBtn').onclick = () => { const s = sel(); if (s) add({ ...s, id: uid++, x: s.x + 8, y: s.y + 4 }); };
 document.getElementById('delBtn').onclick = removeSel;
@@ -1003,7 +1013,7 @@ const STARTERS = [
     { type: 'text', x: 102, y: 8, w: 212, h: 80, text: 'Scan me', bold: true, align: 'left' } ] },
   { name: 'Warning', len: 30, h: 12, border: false, elements: [
     { type: 'text', x: 0, y: 0, w: 240, h: 96, text: '', invert: true },
-    { type: 'text', x: 6, y: 6, w: 70, h: 84, text: '⚠︎', font: '"Apple Symbols", "Segoe UI Symbol", sans-serif', bold: false, invert: true },
+    { type: 'text', x: 6, y: 6, w: 70, h: 84, text: '⚠︎', font: SYMBOL_FONT, bold: false, invert: true },
     { type: 'text', x: 76, y: 10, w: 158, h: 76, text: 'FRAGILE', invert: true } ] },
   { name: 'Name tag', len: 50, h: 14, border: true, elements: [
     { type: 'text', x: 10, y: 6, w: 380, h: 58, text: 'Your Name', bold: true, font: FONTS[2][0] },
@@ -1417,6 +1427,58 @@ const saved = JSON.parse(localStorage.getItem('labeler.current') || 'null');
 loadDesign(saved && saved.elements ? saved : STARTERS[0]);   // 12 × 40 for a new label
 window.addEventListener('resize', render);
 document.fonts && document.fonts.ready.then(render);
+</script>
+<script type="module">
+import { readTemplate, writeTemplate } from './template-file.js';
+
+const catalog = { labels: LABELS, fonts: [...FONTS.map(([font]) => font), SYMBOL_FONT] };
+const name = document.getElementById('tplName');
+const picker = document.getElementById('templateFile');
+const open = document.getElementById('importTpl');
+const download = document.getElementById('exportTpl');
+const status = document.getElementById('templateStatus');
+
+function report(message, error = false) {
+  status.className = error ? 'warn' : 'muted';
+  status.textContent = message;
+}
+async function transfer(action) {
+  open.disabled = download.disabled = true;
+  report('');
+  try { await action(); }
+  catch (error) { report(error.message, true); }
+  finally { open.disabled = download.disabled = false; }
+}
+
+download.onclick = () => transfer(async () => {
+  const file = await writeTemplate(snapshot(name.value.trim() || 'Label'), catalog);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = 'label-template.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  report('Exported the current design. Check the file before sharing.');
+});
+
+open.onclick = () => picker.click();
+picker.onchange = () => {
+  const file = picker.files[0];
+  picker.value = '';
+  if (!file) return;
+  transfer(async () => {
+    const before = JSON.stringify(snapshot(name.value));
+    const { design, images } = await readTemplate(file, catalog);
+    if (before !== JSON.stringify(snapshot(name.value)) || printing) {
+      throw Error('The design changed or a print is running. Try importing again.');
+    }
+    imgCache.clear();
+    images.forEach((image, src) => imgCache.set(src, image));
+    loadDesign(design);
+    name.value = design.name;
+    report('Imported the current design. Save it under a new name to keep a separate copy.');
+  });
+};
+open.disabled = download.disabled = false;
 </script>
 </body>
 </html>
