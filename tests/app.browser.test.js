@@ -262,6 +262,40 @@ test.each(['192:round-20', '96:round-14x28'])('%s fills a circle with all the au
   expect(window.clippedElements()).toContain(window.S.elements[0]);
 });
 
+test('the inline warning tracks every text box and only announces a change once', () => {
+  const warning = $('#textWarn');
+  const text = { type: 'text', x: 4, y: 4, w: 100, h: 40, auto: false, size: 30, text: 'TOO-WIDE' };
+  vi.useFakeTimers();
+  try {
+    const settle = () => vi.advanceTimersByTime(300);
+    window.loadDesign({ ...empty, elements: [text, { ...text, y: 50 }, line(-10, 0)] });
+    settle();
+    expect(warning.textContent).toContain('cut off');
+    const announcement = warning.firstChild;
+    const [first, second] = window.S.elements;
+    first.text = 'OK';
+    second.text += '-STILL';
+    window.render();
+    settle();
+    expect(window.clippedElements()).toEqual([second, window.S.elements[2]]);
+    expect(warning.firstChild).toBe(announcement);
+    second.auto = true;
+    window.render();
+    settle();
+    expect(warning.textContent).toBe('');
+    expect(second.size).toBe(30);
+    second.x = -100;
+    window.render();
+    settle();
+    expect(warning.textContent).toContain('cut off');
+    click('#clearBtn');
+    settle();
+    expect(warning.textContent).toBe('');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('round stock inscribes a square QR code and warns about ink outside the circles', async () => {
   preset('192:round-14x28');
   click('#border');
