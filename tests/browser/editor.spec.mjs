@@ -1,4 +1,58 @@
-import { test, expect, chooseStarter, expectPrint, downloadPrint } from './labeler.mjs';
+import { test, expect, chooseStarter, connectVirtual, printVirtual, expectPrint, downloadPrint } from './labeler.mjs';
+
+for (const [width, height, model] of [[390, 844, 'D101'], [1440, 1050, 'D11 / D110']]) {
+  test(`Pantry jar prints new text beside its title and undo restores the original on ${model}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await chooseStarter(page, 'Pantry jar');
+    if (model === 'D11 / D110') await page.locator('#model').selectOption('96');
+    await connectVirtual(page, model);
+    const original = await page.evaluate(() => Array.from(bits));
+    await page.locator('#addText').click();
+    await expect(page.locator('#prop-text')).toHaveValue('Text');
+    await printVirtual(page);
+    await expectPrint(page);
+    const printed = await page.evaluate(() => Array.from(lastResult.dots));
+    expect(printed.length).toBe(original.length);
+    expect(original.every((v, i) => !v || printed[i])).toBe(true);
+    const added = printed.flatMap((v, i) => v && !original[i] ? [i % 320] : []);
+    const title = original.slice(0, 64 * 320).flatMap((v, i) => v ? [i % 320] : []);
+    expect(added.length).toBeGreaterThan(0);
+    expect(Math.max(...added) < Math.min(...title) || Math.min(...added) > Math.max(...title)).toBe(true);
+    await page.keyboard.press('Escape');
+    await page.locator('#undoText').click();
+    await expect(page.locator('#addText')).toBeFocused();
+    expect(await page.evaluate(() => Array.from(bits))).toEqual(original);
+  });
+}
+
+test('full label allows cancellation, deliberate layering and keyboard undo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('./');
+  await page.locator('#clearBtn').click();
+  await page.locator('#addText').click();
+  await page.locator('[data-toggle=invert]').click();
+  await page.locator('#fillBtn').click();
+  const original = await page.evaluate(() => snapshot('Full'));
+  const add = page.locator('#addText');
+  await add.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'No clear space for text' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Escape');
+  await expect(add).toBeFocused();
+  expect(await page.evaluate(() => snapshot('Full'))).toEqual(original);
+  await add.click();
+  await dialog.getByRole('button', { name: 'Add on top' }).click();
+  await expect(page.locator('#propertiesTitle')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#prop-text')).toBeFocused();
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => S.elements.length)).toBe(2);
+  await page.locator('#propertiesTitle').focus();
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => snapshot('Full'))).toEqual(original);
+});
 
 test('edit, autosave, reload, restore a named template and remove it', async ({ page }) => {
   await page.goto('./');

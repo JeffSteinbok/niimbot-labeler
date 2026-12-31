@@ -516,7 +516,10 @@ view.addEventListener('pointercancel', () => { drag = null; });
 
 document.addEventListener('keydown', e => {
   const tag = document.activeElement?.tagName || '';
-  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || document.querySelector('dialog[open]')) return;
+  if (addedText && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+    e.preventDefault(); undoText.click(); return;
+  }
   const s = sel(); if (!s) return;
   const step = e.shiftKey ? 8 : 1;
   /** @type {Record<string, number[]>} */
@@ -551,6 +554,8 @@ function syncGeomInputs(el) {
 /** @param {string} [restoreFocus] */
 function buildProps(restoreFocus) {
   const el = sel();
+  if (addedText && addedText.id !== el?.id) addedText = null;
+  undoText.hidden = !addedText;
   if (!el) {
     props.innerHTML = `<p class="empty">Click something on the label to edit it, or add text, an image, a QR code or an icon from the toolbar.</p>`;
     return;
@@ -667,6 +672,74 @@ const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': 
 function add(el) { S.elements.push(el); S.sel = el.id; buildProps(); render(); revealProperties(); }
 function removeSel() { S.elements = S.elements.filter(e => e.id !== S.sel); S.sel = null; buildProps(); render(); }
 
+// A centred title can have a full-width box. Use its printed dots, not the box,
+// but reserve entire QR codes (including margins), images and inverted text.
+function freeTextBox() {
+  const { W, H } = dims();
+  const occupied = bits.slice();
+  for (const el of S.elements) {
+    if (el.type !== 'qr' && el.type !== 'image' && !(el.type === 'text' && el.invert)) continue;
+    const left = Math.max(0, Math.floor(el.x)), right = Math.min(W, Math.ceil(el.x + el.w));
+    if (left >= right) continue;
+    for (let y = Math.max(0, Math.floor(el.y)); y < Math.min(H, el.y + el.h); y++) {
+      occupied.fill(1, y * W + left, y * W + right);
+    }
+  }
+
+  // Prefer the usual height, then smaller readable rows. Count consecutive
+  // blank dots per column and keep the widest run with two dots of clearance.
+  const mirror = mirrored(), faces = mirror ? areas().slice(0, 1) : areas();
+  for (const h of [48, 32, 24, 16]) {
+    /** @type {Box | undefined} */
+    let best;
+    for (const a of faces) {
+      const clear = new Uint16Array(a.w);
+      for (let y = a.y + 2; y < a.y + a.h - 2; y++) {
+        let run = 0;
+        for (let x = 2; x < a.w - 2; x++) {
+          const i = y * W + a.x + x;
+          clear[x] = occupied[i] || (mirror && occupied[i + W / 2]) ? 0 : clear[x] + 1;
+          run = clear[x] >= h + 4 ? run + 1 : 0;
+          const w = run - 4;
+          if (w >= 40 && (!best || w > best.w)) best = { x: a.x + x - w - 1, y: y - h - 1, w, h };
+        }
+      }
+    }
+    if (best) {
+      // Leave a word space beside neighbouring ink when the new box can spare it.
+      const inset = Math.min(8, Math.floor((best.w - 40) / 2));
+      const area = faces.find(a => best.x >= a.x && best.x < a.x + a.w);
+      if (area && best.x > area.x + 4) { best.x += inset; best.w -= inset; }
+      if (area && best.x + best.w < area.x + area.w - 4) best.w -= inset;
+      return best;
+    }
+  }
+}
+
+const undoText = control('undoText', HTMLButtonElement);
+const textFull = control('textFull', HTMLDialogElement);
+/** @type {{id: number, previous: number | null} | null} */
+let addedText = null;
+/** @param {Box} box */
+function placeText(box) {
+  const el = newText({ text: 'Text', ...box });
+  addedText = { id: el.id, previous: S.sel };
+  add(el);
+}
+undoText.onclick = () => {
+  if (!addedText) return;
+  const { id, previous } = addedText;
+  S.elements = S.elements.filter(el => el.id !== id);
+  S.sel = previous;
+  buildProps(); render();
+  control('addText', HTMLButtonElement).focus();
+};
+control('layerText', HTMLButtonElement).onclick = () => {
+  textFull.close();
+  const a = areas()[0];
+  placeText({ x: a.x + 4, y: a.y + 4, w: a.w - 8, h: Math.min(a.h - 8, 48) });
+};
+
 /** @param {(src:string)=>void} cb */
 function pickImage(cb) {
   const fi = control('fileIn', HTMLInputElement);
@@ -693,7 +766,11 @@ document.querySelectorAll('[data-add]').forEach(b => {
   b.onclick = () => {
     const a = areas()[0], side = Math.min(a.w, a.h) - 4;
     const t = b.dataset.add;
-    if (t === 'text') add(newText({ text: 'Text', x: a.x + 4, y: a.y + 4, w: a.w - 8, h: Math.min(a.h - 8, 48) }));
+    if (t === 'text') {
+      const box = freeTextBox();
+      if (box) placeText(box);
+      else textFull.showModal();
+    }
     if (t === 'line') add({ id: uid++, type: 'line', x: a.x + Math.round(a.w * 0.7), y: a.y + 6, w: 2, h: a.h - 12 });
     if (t === 'qr') add({ id: uid++, type: 'qr', x: a.x + 2, y: a.y + 2, w: side, h: side, text: 'https://example.com', ecc: 'M' });
     if (t === 'image') pickImage(src => add({ id: uid++, type: 'image', x: a.x + 2, y: a.y + 2, w: Math.min(a.w - 4, a.h * 1.5), h: a.h - 4, src, threshold: 128, dither: false, invert: false }));

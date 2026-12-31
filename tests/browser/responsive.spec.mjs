@@ -65,7 +65,13 @@ test.describe('stacked editor', () => {
       const stage = await page.locator('#stage').boundingBox();
       expect((await last.boundingBox()).y).toBeGreaterThanOrEqual(stage.y + stage.height);
       await expectPinnedFrame(page);
-      await label.tap();
+      // Tap the new text at its placed position, not the title in the centre.
+      const box = await label.boundingBox();
+      const field = key => page.locator('#prop-' + key).evaluate(input => input.valueAsNumber);
+      await label.tap({ position: {
+        x: 2 + (await field('x') + await field('w') / 2) * (box.width - 4) / 320,
+        y: 2 + (await field('y') + await field('h') / 2) * (box.height - 4) / 96,
+      } });
       await expect(text).toHaveValue('Test');
       await expect(text).toBeInViewport({ ratio: 1 });
       await expectPinnedFrame(page);
@@ -89,7 +95,7 @@ test('narrow virtual preview places both actions below its title and supports en
       await expect(action).toBeInViewport({ ratio: 1 });
     }
     await expect(page.locator('#bigView')).toBeInViewport({ ratio: 1 });
-    expect(await page.locator('dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await page.locator('#preview').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
   await downloadPrint(page);
   await page.keyboard.press('Tab');
@@ -151,7 +157,7 @@ test('a narrow print bar gives invalid copies a full row and keeps the actions r
   expect(bounds.width).toBe(actions.width);
   expect(bounds.y).toBeGreaterThanOrEqual(actions.y + actions.height);
   await expect(page.locator('#progress')).toBeEmpty();
-  await expect(page.locator('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden();
   await copies.fill('1');
   await expect(warning).toBeHidden();
   await expectPinnedFrame(page);
