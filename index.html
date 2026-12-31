@@ -67,6 +67,10 @@
   .prompt form { display: flex; justify-content: end; flex-wrap: wrap; gap: 8px; }
   .prompt button { min-height: 36px; }
   #calibration { margin-top: 12px; }
+  #testPattern { width: 100%; margin-top: 10px; min-height: 36px; scroll-margin-top: var(--stage-height); }
+  #testPattern[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+  .testing :is(.toolbar, .hint, #designProps), body:not(.testing) #patternInfo { display: none; }
+  .testing #templates { opacity: .5; }
   #calibration .muted { margin: 6px 0; }
   #calibration label { color: var(--ink); }
   #calibration input { margin: 4px 0; }
@@ -259,7 +263,7 @@
       </details>
     </section>
 
-    <section>
+    <section id="templates">
       <h2>Templates</h2>
       <div class="row">
         <input id="tplName" type="text" aria-label="Name this design" placeholder="Name this design">
@@ -278,6 +282,7 @@
       <h2>Printer</h2>
       <label for="model">Model</label>
       <select id="model"></select>
+      <button type="button" id="testPattern" aria-pressed="false" aria-controls="view patternInfo">Test Pattern</button>
       <details id="calibration">
         <summary>Print Calibration</summary>
         <p class="muted" id="offsetHint">Adjust the print for this model and label size. Each step moves one dot (0.125 mm). Check Print Preview.</p>
@@ -334,9 +339,17 @@
     </section>
 
     <aside class="right">
+      <div id="patternInfo" role="status">
+        <h2>Test Pattern</h2>
+        <p class="empty">The outline marks the safe area. Ticks are 1 mm apart. The arrow points up.</p>
+        <p class="empty">Check Print Preview, then print one label. Compare opposite margins and adjust Print Calibration.</p>
+        <p class="empty">Back to design restores your label and copy count.</p>
+      </div>
+      <div id="designProps">
       <button id="undoText" hidden>Undo add</button>
       <h2 id="propertiesTitle" tabindex="-1">Properties</h2>
       <div id="props"></div>
+      </div>
     </aside>
 
     <div class="printbar">

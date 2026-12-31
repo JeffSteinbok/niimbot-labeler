@@ -1,4 +1,5 @@
 // @ts-check
+import { drawMarks } from './test-pattern.js';
 import { PRINTERS, LABELS, LENGTH, HEIGHT } from './labels.js';
 import { lookupRoll } from './roll-lookup.js';
 import { Printer, validCopies } from './printer.js';
@@ -77,7 +78,11 @@ const printerFor = head => {
   if (!model) throw Error('Unknown printer model.');
   return model;
 };
-const labelDef = () => LABELS.find(l => l.id === S.label) || null;
+// A test roll is temporary. Resizing it must never reflow or save the design.
+/** @type {(import('./calibration.js').Stock & {copies:string, lengthInput:string, heightInput:string, copiesWarn:boolean}) | null} */
+let pattern = null;
+const stock = () => pattern ?? S;
+const labelDef = () => LABELS.find(l => l.id === stock().label) || null;
 /** @param {Label} l @param {Model} p */
 const fitsPrinter = (l, p) => l.h <= p.maxStock;
 // The catalog entry a bare size stands for (older designs, typed sizes). Never guesses a shape or media.
@@ -86,9 +91,9 @@ const matchLabel = (len, h) => LABELS.find(l => l.len === len && l.h === h && !l
 
 // W x H is the printable area in dots; `top` is the unprintable strip above it on the label.
 const dims = () => {
-  const head = currentHead(), full = Math.round(S.h * DPMM);
+  const head = currentHead(), full = Math.round(stock().h * DPMM);
   const H = Math.min(full, head);
-  return { W: Math.round(S.len * DPMM), H, head, full, top: Math.floor((full - H) / 2) };
+  return { W: Math.round(stock().len * DPMM), H, head, full, top: Math.floor((full - H) / 2) };
 };
 
 // All geometry here is relative to the printable bitmap. Cable panels already
@@ -332,7 +337,10 @@ function render() {
   codes = [];
   design.width = W; design.height = H;
   dctx.fillStyle = '#fff'; dctx.fillRect(0, 0, W, H);
-  for (const el of S.elements) {
+  if (pattern) {
+    drawBorder(dctx, 1);
+    for (const region of regions(dims(), labelDef())) drawMarks(dctx, region, DPMM);
+  } else for (const el of S.elements) {
     if (!mirrored()) { codes.push(drawElement(dctx, el)); continue; }
     // draw on its own face, then again on the other, each clipped at the fold
     for (const face of [faceOf(el), 1 - faceOf(el)]) {
@@ -343,7 +351,7 @@ function render() {
       dctx.restore();
     }
   }
-  if (S.border) drawBorder(dctx);
+  if (!pattern && S.border) drawBorder(dctx);
 
   // Keep the unshifted editor dots for layout and placement.
   const d = dctx.getImageData(0, 0, W, H), p = d.data;
@@ -357,6 +365,7 @@ function render() {
   dctx.putImageData(d, 0, 0);
 
   updatePrintRaster();
+  if (pattern) { syncLabelInfo(); return; }
 
   // view
   drawPreview();
@@ -383,7 +392,7 @@ function render() {
 // Rasterize the outer and inner curves at dot centres. Thresholding an
 // antialiased canvas stroke can add asymmetric dots outside a circle.
 /** @param {Context} ctx */
-function drawBorder(ctx) {
+function drawBorder(ctx, thickness = BORDER) {
   ctx.fillStyle = '#000';
   for (const { x, y, w, h, r } of regions(dims(), labelDef())) {
     for (let row = 0; row < h; row++) {
@@ -391,10 +400,10 @@ function drawBorder(ctx) {
       /** @param {number} radius */
       const edge = radius => Math.round(r - Math.sqrt(radius * radius - dy * dy));
       const outer = edge(r);
-      if (dy >= r - BORDER) {
+      if (dy >= r - thickness) {
         ctx.fillRect(x + outer, y + row, w - 2 * outer, 1);
       } else {
-        const inner = edge(r - BORDER);
+        const inner = edge(r - thickness);
         ctx.fillRect(x + outer, y + row, inner - outer, 1);
         ctx.fillRect(x + w - inner, y + row, inner - outer, 1);
       }
@@ -500,7 +509,7 @@ function setOffsets(value) {
 }
 
 function loadCalibration() {
-  const saved = localStorage.getItem(calibrationKey(currentHead(), S));
+  const saved = localStorage.getItem(calibrationKey(currentHead(), stock()));
   try { setOffsets(saved ? parseCalibration(JSON.parse(saved)) : zero); }
   catch { setOffsets(zero); }
 }
@@ -508,7 +517,7 @@ function loadCalibration() {
 function editCalibration() {
   try {
     const next = parseCalibration({ xMm: offsetX.valueAsNumber, yMm: offsetY.valueAsNumber });
-    localStorage.setItem(calibrationKey(currentHead(), S), JSON.stringify(next));
+    localStorage.setItem(calibrationKey(currentHead(), stock()), JSON.stringify(next));
     calibration = next;
     offsetError.textContent = '';
   } catch (error) {
@@ -528,6 +537,16 @@ const clippingWarning = count => `Print Calibration cuts off ${count} ${count ==
 
 function updatePrintRaster() {
   raster = calibrate(bits, dims(), labelDef(), calibration);
+  if (pattern) {
+    // Display the final, shifted dots without shifting the source on the next edit.
+    const image = dctx.createImageData(design.width, design.height);
+    for (let i = 0; i < raster.dots.length; i++) {
+      image.data.fill(raster.dots[i] ? 0 : 255, i * 4, i * 4 + 3);
+      image.data[i * 4 + 3] = 255;
+    }
+    dctx.putImageData(image, 0, 0);
+    drawPreview();
+  }
   const notice = control('calibrationWarn', HTMLElement);
   notice.textContent = !offsetError.hidden ? 'Check the offsets under Printer → Print Calibration.' :
     raster.clipped ? clippingWarning(raster.clipped) :
@@ -635,6 +654,7 @@ view.addEventListener('pointerup', () => {
 view.addEventListener('pointercancel', () => { drag = null; });
 
 document.addEventListener('keydown', e => {
+  if (pattern) return;
   const tag = document.activeElement?.tagName || '';
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || document.querySelector('dialog[open]')) return;
   if (addedText && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
@@ -673,6 +693,7 @@ function syncGeomInputs(el) {
 }
 /** @param {string} [restoreFocus] */
 function buildProps(restoreFocus) {
+  if (pattern) return;
   const el = sel();
   if (addedText && addedText.id !== el?.id) addedText = null;
   undoText.hidden = !addedText;
@@ -870,7 +891,7 @@ function pickImage(cb) {
       const x = context(c); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
       x.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(img.src);
-      cb(c.toDataURL('image/png'));
+      if (!pattern) cb(c.toDataURL('image/png'));
     };
     img.src = URL.createObjectURL(f);
   };
@@ -949,15 +970,15 @@ presetSel.innerHTML = PRINTERS.map(p => `<optgroup label="${p.name}">` +
 function syncPicker() {
   loadCalibration();
   const values = [...presetSel.options].map(o => o.value);
-  presetSel.value = values.find(v => v === `${currentHead()}:${S.label}`) ||
-    values.find(v => v.split(':')[1] === S.label) || 'custom';
+  presetSel.value = values.find(v => v === `${currentHead()}:${stock().label}`) ||
+    values.find(v => v.split(':')[1] === stock().label) || 'custom';
 }
 function syncLabelInfo() {
   const p = printerFor(currentHead()), def = labelDef();
   const warn = control('labelWarn', HTMLElement), note = control('labelNote', HTMLElement);
-  warn.textContent = S.h <= p.headMm ? '' :
-    (S.h > p.maxStock ? `The ${p.name} takes rolls up to ${p.maxStock} mm wide. ` : '') +
-    `This label is ${S.h} mm across but the ${p.name} prints up to ${p.headMm} mm wide, so ${(S.h - p.headMm) / 2} mm at each shaded edge won't print.`;
+  warn.textContent = stock().h <= p.headMm ? '' :
+    (stock().h > p.maxStock ? `The ${p.name} takes rolls up to ${p.maxStock} mm wide. ` : '') +
+    `This label is ${stock().h} mm across but the ${p.name} prints up to ${p.headMm} mm wide, so ${(stock().h - p.headMm) / 2} mm at each shaded edge won't print.`;
   note.textContent = [
     def?.official && `NIIMBOT: ${def.official} · ID ${def.niimbotId}`,
     def?.shape === 'cable' && def.tail && `Keep content inside the two flag faces; they fold together at the red line. The ${def.tail.len} mm tail wraps the cable.`,
@@ -982,12 +1003,12 @@ function selectPrinter(head) {
 }
 presetSel.onchange = () => {
   if (printing) { syncPicker(); return; }
-  if (presetSel.value === 'custom') { S.label = null; loadCalibration(); buildProps(); render(); return; }
+  if (presetSel.value === 'custom') { stock().label = null; loadCalibration(); buildProps(); render(); return; }
   const [head, id] = presetSel.value.split(':');
   if (+head !== currentHead()) selectPrinter(head);
   const l = LABELS.find(l => l.id === id);
   if (!l) return;
-  if (l.shape === 'cable' && S.label !== l.id) S.mirror = true;
+  if (!pattern && l.shape === 'cable' && S.label !== l.id) S.mirror = true;
   setSize(l.len, l.h, false, l.id);
 };
 control('mirror', HTMLInputElement).onchange = () => {
@@ -1079,6 +1100,12 @@ function setupRollLookup() {
 const frame = () => labelDef()?.panels && !mirrored() ? { x: 0, y: 0, w: dims().W, h: dims().H } : areas()[0];
 /** @param {number} len @param {number} h @param {boolean} fromInput @param {string|null} [label] */
 function setSize(len, h, fromInput, label = matchLabel(len, h)) {
+  if (pattern) {
+    Object.assign(pattern, { len, h, label });
+    if (fromInput) syncPicker(); else syncSizeInputs(len, h);
+    render();
+    return;
+  }
   const wasMirrored = mirrored();
   if (wasMirrored) for (const el of S.elements) if (faceOf(el)) el.x += copyShift(el);
   const before = frame();
@@ -1217,7 +1244,7 @@ function clippedElements() {
 
 // Capture the stock and clipping checks alongside the bitmap, before any asynchronous writes.
 function inspectionSettings() {
-  const clipped = clippedElements().map(el => {
+  const clipped = pattern ? [] : clippedElements().map(el => {
     if (el.type === 'line') return 'A line';
     if (el.type === 'image') return 'An image';
     return `“${el.text.split('\n')[0].slice(0, 30)}”`;
@@ -1340,7 +1367,7 @@ function showResult(r) {
 function prepareJob(copies) {
   render();
   const options = {
-    density: +control('density', HTMLSelectElement).value, copies,
+    density: +control('density', HTMLSelectElement).value, copies: pattern ? 1 : copies,
     protocol: control('protocol', HTMLSelectElement).value,
     labelType: labelDef()?.media === 'transparent' ? 5 : 1,
   };
@@ -1433,11 +1460,42 @@ connectBtn.onclick = () => toggleConnection(false);
 
 const copiesInput = control('copies', HTMLInputElement), copiesWarn = control('copiesWarn', HTMLElement);
 copiesInput.oninput = () => { copiesWarn.hidden = validCopies(copiesInput.valueAsNumber); };
+const testPattern = control('testPattern', HTMLButtonElement);
+testPattern.onclick = () => {
+  drag = null;
+  if (pattern) {
+    const previous = pattern;
+    pattern = null;
+    copiesInput.value = previous.copies;
+    copiesWarn.hidden = previous.copiesWarn;
+    lengthInput.value = previous.lengthInput;
+    heightInput.value = previous.heightInput;
+    validSize();
+    syncPicker();
+  } else {
+    pattern = { label: S.label, len: S.len, h: S.h, copies: copiesInput.value, copiesWarn: !!copiesWarn.hidden,
+      lengthInput: lengthInput.value, heightInput: heightInput.value };
+    copiesInput.value = '1';
+    copiesWarn.hidden = true;
+  }
+  const active = !!pattern;
+  testPattern.textContent = active ? 'Back to design' : 'Test Pattern';
+  testPattern.setAttribute('aria-pressed', String(active));
+  document.body.classList.toggle('testing', active);
+  control('templates', HTMLElement).inert = view.inert = active;
+  for (const id of ['border', 'mirror']) control(id, HTMLInputElement).disabled = active;
+  control('progress', HTMLElement).textContent = '';
+  render();
+};
+
 /** @param {boolean} preview */
 function canSend(preview) {
+  if (pattern && !preview && (pattern.h > printerFor(currentHead()).maxStock || raster.clipped || raster.offFace)) return false;
   return !printing && offsetError.hidden && !qrPrintError && (preview || (!connecting && (sim || Printer).connected));
 }
 function syncPrintActions() {
+  testPattern.disabled = printing;
+  copiesInput.disabled = printing || !!pattern;
   printBtn.disabled = !canSend(false);
   previewBtn.disabled = !canSend(true);
   connectBtn.disabled = printing || connecting || !navigator.bluetooth;
@@ -1448,7 +1506,7 @@ function setPrinting(active) {
   printing = active;
   syncPrintActions();
   for (const field of [modelSel, presetSel, lengthInput, heightInput, offsetX, offsetY, resetCalibration,
-    copiesInput, control('useRoll', HTMLButtonElement), control('protocol', HTMLSelectElement),
+    control('useRoll', HTMLButtonElement), control('protocol', HTMLSelectElement),
     control('orient', HTMLSelectElement), control('density', HTMLSelectElement)]) field.disabled = active;
   control('tplList', HTMLElement).inert = active;
 }
@@ -1458,7 +1516,7 @@ async function send(preview) {
   const progress = control('progress', HTMLElement);
   progress.textContent = '';
   if (!validSize(true)) return;
-  const copies = copiesInput.valueAsNumber;
+  const copies = pattern ? 1 : copiesInput.valueAsNumber;
   copiesWarn.hidden = validCopies(copies);
   if (!copiesWarn.hidden) {
     copiesInput.focus();
@@ -1580,7 +1638,7 @@ picker.onchange = () => {
     const state = () => JSON.stringify([snapshot(name.value), currentHead(), offsetX.value, offsetY.value]);
     const before = state();
     const checkUnchanged = () => {
-      if (before !== state() || printing) throw Error('The design changed or a print is running. Try importing again.');
+      if (before !== state() || printing || pattern) throw Error('The design changed or a print is running. Try importing again.');
     };
     const { design, images, calibration } = await readTemplate(file, catalog);
     checkUnchanged();
