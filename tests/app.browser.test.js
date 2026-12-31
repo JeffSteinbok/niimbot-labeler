@@ -66,6 +66,115 @@ test('stock is offered on every compatible printer, with a stable unique templat
   expect($('#labelPreset').value).toBe('96:14x30');
 });
 
+test('preset and direct model changes update the connected simulator and the protocol on the wire', async () => {
+  await window.connectVirtual();
+  click('[data-add=line]');
+  for (const [head, name, protocol] of [[96, 'D11 / D110', 'v1'], [192, 'D101', 'v2']]) {
+    if (head === 96) preset('96:12x40');
+    else change('#model', '192');
+    expect($('#status').textContent).toBe('Connected: Virtual ' + name);
+    expect($('#model').value).toBe(String(head));
+    expect($('#protocol').value).toBe(protocol);
+    const write = vi.spyOn(window.sim, 'write');
+    await window.send(false);
+    expect($('#jobInfo').textContent).toContain(name + ' · ' + protocol);
+    const commands = write.mock.calls.map(([bytes]) => [bytes[2], ...bytes.slice(4, -3)]);
+    expect(commands).toContainEqual([0x13, 1, 64, 0, 96, ...(head === 96 ? [] : [0, 1])]);
+    expect(commands.some(([cmd]) => cmd === 0x15)).toBe(head === 96);
+    expect(window.lastResult.dots).toEqual(window.bits);
+    write.mockRestore();
+    click('#closePreview');
+  }
+});
+
+test('preview inspects the original dots and clipping even if the design changes before connection', async () => {
+  click('[data-add=line]');
+  const original = window.bits.slice();
+  const pending = window.previewPrint();
+  preset('96:12x22');
+  change('#orient', 'ccw');
+  input('[data-k=x]', -10);
+  const result = await pending;
+  expect(result.dots).toEqual(original);
+  expect(result.warnings).toEqual([]);
+  expect($('#jobInfo').textContent).toContain('D101 · v2 protocol');
+});
+
+test('invalid copy counts never open a connection, preview or send packets', async () => {
+  const connect = vi.spyOn(window.Printer, 'connect').mockRejectedValue(new Error('Unexpected connection'));
+  input('#copies', 1.5);
+  await window.send(false);
+  expect(connect).not.toHaveBeenCalled();
+  await window.connectVirtual();
+  const write = vi.spyOn(window.sim, 'write');
+  for (const value of ['', 0, -1, 1.5, 100]) {
+    input('#copies', value);
+    await window.send(true);
+    await window.send(false);
+    expect($('#copiesWarn').hidden).toBe(false);
+    expect($('#copies').value).toBe(String(value));
+    expect($('#preview').open).toBe(false);
+  }
+  expect(write).not.toHaveBeenCalled();
+  for (const value of [1, 99]) {
+    input('#copies', value);
+    expect($('#copiesWarn').hidden).toBe(true);
+  }
+});
+
+test('custom sizes keep invalid edits out of the canvas, templates and both print paths', async () => {
+  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  await window.connectVirtual();
+  const write = vi.spyOn(window.sim, 'write');
+  preset('custom');
+  for (const [len, h] of [[9, 3], [201, 12], [10, 31], [10, ''], ['', 12], [10, 3]]) {
+    input('#labelLen', len);
+    input('#labelH', h);
+    expect($('#sizeWarn').hidden).toBe(false);
+    expect($('#sizeWarn').textContent).toMatch(/10–200 mm.*4–30 mm/);
+    expect(window.S.len).toBeGreaterThanOrEqual(10);
+    expect(window.S.len).toBeLessThanOrEqual(200);
+    expect(window.S.h).toBeGreaterThanOrEqual(4);
+    expect(window.S.h).toBeLessThanOrEqual(30);
+    click('#saveTpl');
+    await $('#exportTpl').onclick();
+    await window.send(true);
+    await window.send(false);
+  }
+  expect(localStorage.getItem('labeler.templates')).toBeNull();
+  expect(download).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
+  for (const [len, h] of [[10, 4], [200, 30]]) {
+    input('#labelLen', len);
+    input('#labelH', h);
+    expect($('#sizeWarn').hidden).toBe(true);
+    click('#clearBtn');
+    click('[data-add=line]');
+    await $('#exportTpl').onclick();
+    const file = await (await fetch(download.mock.instances.at(-1).href)).json();
+    expect(file.design).toMatchObject({ len, h });
+    await window.send(false);
+    expect(window.lastResult.job.raster).toHaveLength(len * 8);
+    expect(window.lastResult.full).toBe(h * 8);
+    expect(window.lastResult.dots.some(Boolean)).toBe(true);
+    click('#closePreview');
+  }
+});
+
+test('a locally saved out-of-bounds size can be corrected before printing', async () => {
+  window.loadDesign({ label: null, len: 9, h: 3, elements: [line(8, 8)] });
+  expect([window.design.width, window.design.height]).toEqual([80, 32]);
+  expect([$('#labelLen').value, $('#labelH').value]).toEqual(['9', '3']);
+  await window.send(true);
+  expect($('#preview').open).toBe(false);
+  expect($('#sizeWarn').hidden).toBe(false);
+  input('#labelLen', 10);
+  input('#labelH', 4);
+  await window.send(true);
+  expect(window.lastResult.dots[8 * 80 + 8]).toBe(1);
+  expect(window.lastResult.warnings).toEqual([]);
+});
+
 test('starter layouts fit and preserve Name + phone while retired names remain valid for saved copies', () => {
   const names = window.STARTERS.map(t => t.name);
   expect(names).toContain('Name + phone');
@@ -132,6 +241,25 @@ test('changing to cable stock fits text to one face and mirrors it without dupli
   expect(dots.every((bit, i) => bit === dots[i - i % 592 + (i % 592 + 296) % 592])).toBe(true);
   preset('192:12x40');
   expect(window.S.elements[0].x).toBeLessThan(296);
+});
+
+test.each(['192:round-20', '96:round-14x28'])('%s fills a circle with all the auto-fit ink intact', async stock => {
+  preset(stock);
+  click('[data-add=text]');
+  input('[data-k=text]', 'QA');
+  click('#fillBtn');
+  const result = await window.previewPrint();
+  const { dots, W, top, H, warnings } = result;
+  expect(warnings.filter(w => !w.includes('wider than the print head'))).toEqual([]);
+  expect(dots.some(Boolean)).toBe(true);
+  expect(dots.slice(W * top, W * (top + H))).toEqual(window.bits);
+  const { d, at } = LABELS.find(l => stock.endsWith(':' + l.id)).circles;
+  expect(dots.every((dot, i) => !dot ||
+    Math.hypot(i % W + .5 - at[0] * 8, Math.floor(i / W) + .5 - result.full / 2) <= d * 4)).toBe(true);
+  click('#closePreview');
+  click('[data-k=auto]');
+  input('[data-k=size]', 150);
+  expect(window.clippedElements()).toContain(window.S.elements[0]);
 });
 
 test('round stock inscribes a square QR code and warns about ink outside the circles', async () => {

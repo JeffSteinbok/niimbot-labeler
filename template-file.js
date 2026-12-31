@@ -1,4 +1,6 @@
 // @ts-check
+import { LENGTH, HEIGHT } from './labels.js';
+
 // Version 1 contains one design in the same units as the editor. No device or UI state.
 /** @typedef {{labels: {id: string, len: number, h: number}[], fonts: string[]}} Catalog */
 /** @typedef {Record<string, unknown>} Fields */
@@ -145,7 +147,8 @@ export async function readTemplate(file, catalog) {
   exact(d, ['name', 'label', 'len', 'h', 'border', 'mirror', 'elements'], 'Design');
   const name = text(d.name, 120, 'Template name');
   if (!name.trim() || /[\r\n\t]/.test(name)) throw Error('Use a single-line template name.');
-  const len = range(d.len, 10, 200, 'Length in mm'), h = range(d.h, 4, 30, 'Height in mm');
+  const len = range(d.len, LENGTH.min, LENGTH.max, 'Length in mm');
+  const h = range(d.h, HEIGHT.min, HEIGHT.max, 'Height in mm');
   const label = d.label === null ? null : catalog.labels.find(l => l.id === d.label);
   if (label === undefined || (label && (label.len !== len || label.h !== h))) {
     throw Error('Unknown label or mismatched dimensions. Check the label catalog.');

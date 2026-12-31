@@ -1,4 +1,4 @@
-import { test, expect, chooseStarter, connectVirtual, printVirtual, expectPrint } from './labeler.mjs';
+import { test, expect, chooseStarter, connectVirtual, printVirtual, expectPrint, downloadPrint } from './labeler.mjs';
 
 test.beforeEach(async ({ page }) => {
   await chooseStarter(page, 'Name + phone');
@@ -32,10 +32,25 @@ for (const [fault, message] of [
   });
 }
 
-test('slow replies complete normally', async ({ page }) => {
+test('a slow print keeps its original stock, profile and full PNG', async ({ page }) => {
   await page.getByLabel('Simulate').selectOption({ label: 'Slow replies' });
   await printVirtual(page);
+  await expect(page.locator('#progress')).toContainText('Sending');
+  for (const id of ['labelPreset', 'labelLen', 'labelH', 'model', 'useRoll', 'protocol', 'orient']) {
+    await expect(page.locator('#' + id)).toBeDisabled();
+  }
+  await page.locator('#labelPreset').evaluate(select => {
+    select.value = '96:12x22';
+    select.dispatchEvent(new Event('change'));
+  });
+  await expect(page.locator('#labelPreset')).toHaveValue('192:12x40');
   await expectPrint(page);
+  await expect(page.locator('#jobInfo')).toContainText('D101 · v2 protocol');
+  const png = await downloadPrint(page);
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([320, 96]);
+  expect(await page.evaluate(() => bits.every((bit, i) => bit === lastResult.dots[i]))).toBe(true);
+  await page.locator('#closePreview').click();
+  await expect(page.locator('#labelPreset')).toBeEnabled();
 });
 
 test('a lost row leaves a gap in the received job and warns in the preview', async ({ page }) => {

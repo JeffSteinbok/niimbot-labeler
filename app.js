@@ -1,7 +1,7 @@
 // @ts-check
-import { PRINTERS, LABELS } from './labels.js';
+import { PRINTERS, LABELS, LENGTH, HEIGHT } from './labels.js';
 import { lookupRoll } from './roll-lookup.js';
-import { Printer } from './printer.js';
+import { Printer, validCopies } from './printer.js';
 import { createVirtualPrinter } from './virtual-printer.js';
 import { readTemplate, writeTemplate } from './template-file.js';
 
@@ -154,35 +154,48 @@ function wrapLines(ctx, text, maxW) {
   return out;
 }
 const LH = 1.12;
+/** @param {number} height @param {number} size @param {number} count @param {number} index */
+const lineY = (height, size, count, index) => height / 2 + (index + .5 - count / 2) * size * LH + size * .04;
 /** @param {TextElement} el */
 function layoutText(el) {
   const text = resolveTokens(el.text || '');
+  dctx.textBaseline = 'middle';
+  dctx.textAlign = el.align;
+  const ax = el.align === 'left' ? 0 : el.align === 'right' ? el.w : el.w / 2;
   /** @param {number} size */
   const fits = size => {
     dctx.font = fontStr(el, size);
     const lines = wrapLines(dctx, text, el.w);
-    const ok = lines.length * size * LH <= el.h + 1 && lines.every(l => dctx.measureText(l).width <= el.w + 0.5);
-    return { ok, lines };
+    // Advance width excludes overhanging ink. Fit the glyphs at their actual baselines
+    // and keep a dot of clearance for rasterization, including inside an inscribed square.
+    /** @type {number[]} */
+    const xs = [];
+    const ok = lines.length * size * LH <= el.h + 1 && lines.every((line, i) => {
+      const m = dctx.measureText(line), y = lineY(el.h, size, lines.length, i);
+      const left = m.actualBoundingBoxLeft + 1, right = el.w - m.actualBoundingBoxRight - 1;
+      xs.push(Math.max(left, Math.min(right, ax)));
+      return m.width <= el.w && left <= right &&
+        y - m.actualBoundingBoxAscent >= 1 && y + m.actualBoundingBoxDescent <= el.h - 1;
+    });
+    return { ok, lines, xs };
   };
-  if (!el.auto) { dctx.font = fontStr(el, el.size); return { size: el.size, lines: wrapLines(dctx, text, el.w) }; }
+  if (!el.auto) { dctx.font = fontStr(el, el.size); return { size: el.size, lines: wrapLines(dctx, text, el.w), ax }; }
   let lo = 4, hi = Math.max(6, Math.floor(el.h / LH) + 2);
   while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (fits(m).ok) lo = m; else hi = m - 1; }
-  return { size: lo, lines: fits(lo).lines };
+  const { lines, xs, ok } = fits(lo);
+  return { size: lo, lines, ax, xs: ok ? xs : undefined };
 }
 /** @param {Context} ctx @param {TextElement} el @param {boolean} [clip] */
 function drawText(ctx, el, clip = true) {
-  const { size, lines } = layoutText(el);
+  const { size, lines, ax, xs } = layoutText(el);
   if (el.invert) { ctx.fillStyle = '#000'; ctx.fillRect(el.x, el.y, el.w, el.h); }
   ctx.fillStyle = el.invert ? '#fff' : '#000';
   ctx.font = fontStr(el, size);
   ctx.textBaseline = 'middle';
   ctx.textAlign = el.align;
-  const ax = el.align === 'left' ? el.x : el.align === 'right' ? el.x + el.w : el.x + el.w / 2;
-  const blockH = lines.length * size * LH;
-  const top = el.y + (el.h - blockH) / 2;
   ctx.save();
   if (clip) { ctx.beginPath(); ctx.rect(el.x, el.y, el.w, el.h); ctx.clip(); }
-  lines.forEach((l, i) => ctx.fillText(l, ax, top + (i + 0.5) * size * LH + size * 0.04));
+  lines.forEach((l, i) => ctx.fillText(l, el.x + (xs?.[i] ?? ax), el.y + lineY(el.h, size, lines.length, i)));
   ctx.restore();
 }
 /** @param {Context} ctx @param {QRElement} el */
@@ -311,7 +324,7 @@ function render() {
   const warning = control('qrError', HTMLElement);
   warning.textContent = qrPrintError;
   warning.hidden = !qrPrintError;
-  printBtn.disabled = previewBtn.disabled = printing || !!qrPrintError;
+  syncPrintActions();
 
   // view
   drawPreview();
@@ -676,6 +689,22 @@ control('clearBtn', HTMLButtonElement).onclick = () => { S.elements = []; S.sel 
 // ============================================================================
 const presetSel = control('labelPreset', HTMLSelectElement);
 const modelSel = control('model', HTMLSelectElement);
+const lengthInput = control('labelLen', HTMLInputElement), heightInput = control('labelH', HTMLInputElement);
+const sizeWarn = control('sizeWarn', HTMLElement);
+Object.assign(lengthInput, LENGTH);
+Object.assign(heightInput, HEIGHT);
+
+// Leave partial entries in the fields without resizing the canvas or saving an invalid design.
+function validSize(focus = false) {
+  const len = lengthInput.valueAsNumber, h = heightInput.valueAsNumber;
+  const validLen = len >= LENGTH.min && len <= LENGTH.max;
+  const validH = h >= HEIGHT.min && h <= HEIGHT.max;
+  sizeWarn.hidden = validLen && validH;
+  sizeWarn.textContent = sizeWarn.hidden ? '' :
+    `Enter a length of ${LENGTH.min}–${LENGTH.max} mm and a height of ${HEIGHT.min}–${HEIGHT.max} mm.`;
+  if (focus && !sizeWarn.hidden) (validLen ? heightInput : lengthInput).focus();
+  return sizeWarn.hidden;
+}
 /** @param {Label} l */
 const labelName = l => `${l.h} × ${l.len + (l.tail ? l.tail.len : 0)} mm` +
   [l.media === 'transparent' && 'transparent', l.note].filter(Boolean).map(t => ` · ${t}`).join('');
@@ -704,9 +733,10 @@ function syncLabelInfo() {
   control('mirror', HTMLInputElement).checked = S.mirror;
   warn.hidden = !warn.textContent; note.hidden = !note.textContent;
 }
-function syncSizeInputs() {
-  control('labelLen', HTMLInputElement).value = String(S.len);
-  control('labelH', HTMLInputElement).value = String(S.h);
+function syncSizeInputs(len = S.len, h = S.h) {
+  lengthInput.value = String(len);
+  heightInput.value = String(h);
+  validSize();
   control('border', HTMLInputElement).checked = S.border;
   syncPicker();
 }
@@ -715,8 +745,10 @@ function selectPrinter(head) {
   modelSel.value = String(head);
   localStorage.setItem('labeler.model', String(head));
   if (!localStorage.getItem('labeler.protocol')) control('protocol', HTMLSelectElement).value = printerFor(+head).protocol;
+  if (sim) showConnection();
 }
 presetSel.onchange = () => {
+  if (printing) { syncPicker(); return; }
   if (presetSel.value === 'custom') { S.label = null; buildProps(); render(); return; }
   const [head, id] = presetSel.value.split(':');
   if (+head !== currentHead()) selectPrinter(head);
@@ -737,12 +769,12 @@ control('mirror', HTMLInputElement).onchange = () => {
   }
   buildProps(); render();
 };
-control('labelLen', HTMLInputElement).oninput = () => setSize(+control('labelLen', HTMLInputElement).value || S.len, S.h, true);
-control('labelH', HTMLInputElement).oninput = () => setSize(S.len, +control('labelH', HTMLInputElement).value || S.h, true);
+lengthInput.oninput = heightInput.oninput = () => {
+  if (validSize()) setSize(lengthInput.valueAsNumber, heightInput.valueAsNumber, true);
+};
 control('border', HTMLInputElement).onchange = () => { S.border = control('border', HTMLInputElement).checked; render(); };
 modelSel.onchange = () => {
   selectPrinter(modelSel.value); syncPicker(); buildProps(); render();
-  if (sim) { sim.disconnect(); connectVirtual(); }   // become the newly chosen model
 };
 control('protocol', HTMLSelectElement).onchange = () => localStorage.setItem('labeler.protocol', control('protocol', HTMLSelectElement).value);
 control('orient', HTMLSelectElement).onchange = () => { localStorage.setItem('labeler.orient', control('orient', HTMLSelectElement).value); render(); };
@@ -871,12 +903,15 @@ function snapshot(name) {
 }
 /** @param {Template} t */
 function loadDesign(t) {
-  S.len = t.len; S.h = t.h; S.border = !!t.border; S.mirror = !!t.mirror; S.sel = null;
+  // Older locally saved designs may have out-of-range dimensions. Keep them editable.
+  S.len = Math.min(LENGTH.max, Math.max(LENGTH.min, t.len));
+  S.h = Math.min(HEIGHT.max, Math.max(HEIGHT.min, t.h));
+  S.border = !!t.border; S.mirror = !!t.mirror; S.sel = null;
   // designs saved before label types have no `label`; a catalog entry whose size changed is custom
   const def = LABELS.find(l => l.id === t.label);
   S.label = t.label === undefined ? matchLabel(t.len, t.h) : def && def.len === t.len && def.h === t.h ? def.id : null;
   S.elements = t.elements.map(e => e.type === 'text' ? newText({ ...e, id: uid++ }) : { ...e, id: uid++ });
-  syncSizeInputs(); buildProps(); render();
+  syncSizeInputs(t.len, t.h); buildProps(); render();
 }
 function listTemplates() {
   const ul = control('tplList', HTMLElement);
@@ -896,6 +931,7 @@ function listTemplates() {
   };
 }
 control('saveTpl', HTMLButtonElement).onclick = () => {
+  if (!validSize(true)) return;
   const inp = control('tplName', HTMLInputElement);
   const name = inp.value.trim() || `Label ${new Date().toLocaleString()}`;
   const all = userTpls().filter(t => t.name !== name);
@@ -909,6 +945,7 @@ control('saveTpl', HTMLButtonElement).onclick = () => {
 let saveTimer;
 function save() {
   clearTimeout(saveTimer);
+  if (!sizeWarn.hidden) return;
   saveTimer = setTimeout(() => { try { localStorage.setItem('labeler.current', JSON.stringify(snapshot('current'))); } catch (e) {} }, 300);
 }
 
@@ -945,11 +982,21 @@ function clippedElements() {
   });
 }
 
+// Capture the stock and clipping checks alongside the bitmap, before any asynchronous writes.
+function inspectionSettings() {
+  const clipped = clippedElements().map(el => {
+    if (el.type === 'line') return 'A line';
+    if (el.type === 'image') return 'An image';
+    return `“${el.text.split('\n')[0].slice(0, 30)}”`;
+  });
+  return { ...dims(), def: labelDef(), flipped: control('orient', HTMLSelectElement).value === 'ccw',
+    protocol: control('protocol', HTMLSelectElement).value, clipped };
+}
+
 // Lay the received rows on the label (centred across it, row 0 at the leading end) and list problems.
 /** @param {import('./virtual-printer.js').Job} job */
-function inspectJob(job) {
-  const { W, H, head, full, top } = dims(), def = labelDef();
-  const flipped = control('orient', HTMLSelectElement).value === 'ccw';
+function inspectJob(job, settings = inspectionSettings()) {
+  const { W, H, head, full, top, def, flipped } = settings;
   const dots = new Uint8Array(W * full);
   const cols = job.cols;
   const shift = cols >= full ? Math.floor((cols - full) / 2) : -Math.floor((full - cols) / 2);
@@ -984,18 +1031,17 @@ function inspectJob(job) {
   if (!sent) warnings.push('Nothing would print: the label is blank.');
   if (offLabel) warnings.push(`${offLabel} dots miss the label.`);
   if (offFace && def) warnings.push(`${offFace} dots print outside the ${def.shape === 'cable' ? 'flag faces' : 'circles'}.`);
-  for (const el of clippedElements()) {
-    const name = el.type === 'text' || el.type === 'qr' ? `“${el.text.split('\n')[0].slice(0, 30)}”` : `An ${el.type}`.replace('An line', 'A line');
+  for (const name of settings.clipped) {
     warnings.push(`${name} is cut off: part of it will not print.`);
   }
   if (full > H) warnings.push(`The label is wider than the print head: ${top / DPMM} mm at each edge stays blank.`);
-  return { dots, W, full, top, H, flipped, warnings, job };
+  return { ...settings, dots, warnings, job };
 }
 
 // Draw the printed label on its backing at `k` screen pixels per dot.
 /** @param {HTMLCanvasElement} canvas @param {PrintResult} r @param {number} k @param {number} cssPerDot @param {boolean} marks */
 function drawResult(canvas, r, k, cssPerDot, marks) {
-  const def = labelDef(), { W, full, top, H } = r;
+  const { def, W, full, top, H } = r;
   const tail = def?.tail ? def.tail.len * DPMM : 0, gap = 3 * DPMM, pad = 8;
   const w = (W + tail + 2 * gap), h = full + 2 * pad;
   canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
@@ -1042,7 +1088,7 @@ function drawResults() {
   if (!lastResult) return;
   const r = lastResult, mm = 96 / 25.4 * trueScale();   // CSS pixels per mm
   control('ruler', HTMLElement).style.width = `${50 * mm}px`;
-  const wide = r.W + (labelDef()?.tail?.len || 0) * DPMM + 48;
+  const wide = r.W + (r.def?.tail?.len || 0) * DPMM + 48;
   drawResult(control('bigView', HTMLCanvasElement), r, 4, Math.min(4, 820 / wide), true);
   drawResult(control('trueView', HTMLCanvasElement), r, 3, mm / DPMM, false);
 }
@@ -1051,7 +1097,7 @@ function showResult(r) {
   lastResult = r;
   const { job } = r;
   control('jobInfo', HTMLElement).textContent =
-    `${printerFor(currentHead()).name} · ${control('protocol', HTMLSelectElement).value} protocol · darkness ${job.density} · ` +
+    `${printerFor(r.head).name} · ${r.protocol} protocol · darkness ${job.density} · ` +
     `${job.labelType === 5 ? 'transparent' : 'gap'} stock · ${job.copies} cop${job.copies > 1 ? 'ies' : 'y'} · ` +
     `${job.raster.length} × ${job.cols} dots in ${job.packets} packets`;
   const list = control('jobWarnings', HTMLElement);
@@ -1063,28 +1109,28 @@ function showResult(r) {
 }
 
 // The same steps for a real and a virtual printer.
-/** @param {Connection} printer @param {number} copies @param {Progress} [onProgress] */
-async function printJob(printer, copies, onProgress) {
+/** @param {number} copies */
+function prepareJob(copies) {
   render();
-  await printer.printBitmap(printBitmap(), {
+  const options = {
     density: +control('density', HTMLSelectElement).value, copies,
     protocol: control('protocol', HTMLSelectElement).value,
     labelType: labelDef()?.media === 'transparent' ? 5 : 1,
-  }, onProgress);
+  };
+  return { bitmap: printBitmap(), options };
 }
-/** @param {VirtualPrinter} printer @param {number} copies @param {Progress} [onProgress] */
-async function virtualPrint(printer, copies, onProgress) {
-  await printJob(printer, copies, onProgress);
-  const result = inspectJob(printer.virtual.job);
-  showResult(result);
-  return result;
-}
-// Print on a throwaway virtual printer, without changing what is connected.
-/** @param {number} [copies] @param {Progress} [onProgress] */
-async function previewPrint(copies = 1, onProgress) {
-  const printer = await newVirtualPrinter();
-  try { return await virtualPrint(printer, copies, onProgress); }
-  finally { printer.disconnect(); }
+// Use a throwaway connection for previews unless the user selected a virtual printer.
+/** @param {number} [copies] @param {Progress} [onProgress] @param {VirtualPrinter | null} [connected] */
+async function previewPrint(copies = 1, onProgress, connected = null) {
+  const { bitmap, options } = prepareJob(copies);
+  const settings = inspectionSettings();
+  const printer = connected || await newVirtualPrinter();
+  try {
+    await printer.printBitmap(bitmap, options, onProgress);
+    const result = inspectJob(printer.virtual.job, settings);
+    showResult(result);
+    return result;
+  } finally { if (!connected) printer.disconnect(); }
 }
 
 control('trueScale', HTMLInputElement).value = localStorage.getItem('labeler.trueScale') || '100';
@@ -1112,8 +1158,10 @@ let sim = null;   // the connected virtual printer, if any
 /** @param {string} text @param {string} [kind] */
 function setStatus(text, kind = '') { statusEl.textContent = text; statusEl.className = 'pill ' + kind; }
 function showConnection(idle = 'Not connected') {
-  if (sim) setStatus(`Connected: ${sim.virtual.name}`, 'busy');
-  else if (Printer.connected) setStatus(`Connected: ${Printer.device?.name || 'Printer'}`, 'ok');
+  if (sim) {
+    sim.virtual.name = 'Virtual ' + printerFor(currentHead()).name;
+    setStatus(`Connected: ${sim.virtual.name}`, 'busy');
+  } else if (Printer.connected) setStatus(`Connected: ${Printer.device?.name || 'Printer'}`, 'ok');
   else setStatus(idle);
   connectBtn.textContent = Printer.connected ? 'Disconnect' : 'Connect printer';
   virtualBtn.textContent = sim ? 'Disconnect virtual' : 'Virtual printer';
@@ -1150,32 +1198,52 @@ virtualBtn.onclick = () => sim ? sim.disconnect() : connectVirtual();
 connectBtn.onclick = () => Printer.connected ? Printer.disconnect() : connectReal();
 
 let printing = false;
+const copiesInput = control('copies', HTMLInputElement), copiesWarn = control('copiesWarn', HTMLElement);
+copiesInput.oninput = () => { copiesWarn.hidden = validCopies(copiesInput.valueAsNumber); };
+function syncPrintActions() {
+  printBtn.disabled = previewBtn.disabled = printing || !!qrPrintError;
+}
+/** @param {boolean} active */
+function setPrinting(active) {
+  printing = active;
+  syncPrintActions();
+  for (const field of [virtualBtn, modelSel, presetSel, lengthInput, heightInput,
+    copiesInput, control('useRoll', HTMLButtonElement), control('protocol', HTMLSelectElement),
+    control('orient', HTMLSelectElement), control('density', HTMLSelectElement)]) field.disabled = active;
+  control('tplList', HTMLElement).inert = active;
+}
 /** @param {boolean} preview */
 async function send(preview) {
   if (printing || qrPrintError) return;
   const progress = control('progress', HTMLElement);
-  if (!preview && !sim && !Printer.connected) {
-    await connectReal();
-    if (!Printer.connected) return;
+  progress.textContent = '';
+  if (!validSize(true)) return;
+  const copies = copiesInput.valueAsNumber;
+  copiesWarn.hidden = validCopies(copies);
+  if (!copiesWarn.hidden) {
+    copiesInput.focus();
+    return;
   }
   const simulator = sim;
   const printer = simulator || (preview ? null : Printer);
-  printing = true;
-  printBtn.disabled = previewBtn.disabled = virtualBtn.disabled = modelSel.disabled = true;
-  const copies = Math.max(1, Math.min(99, +control('copies', HTMLInputElement).value || 1));
+  setPrinting(true);
   /** @param {number} f */
   const onProgress = f => progress.textContent = `Sending… ${Math.round(f * 100)}%`;
   try {
-    progress.textContent = 'Sending…';
     if (printer === Printer) {
-      await printJob(Printer, copies, onProgress);
+      const { bitmap, options } = prepareJob(copies);
+      if (!Printer.connected) await connectReal();
+      if (!Printer.connected) return;
+      progress.textContent = 'Sending…';
+      await Printer.printBitmap(bitmap, options, onProgress);
       progress.textContent = `Printed ${copies} label${copies > 1 ? 's' : ''} ✓`;
     } else {
+      progress.textContent = 'Sending…';
       if (simulator) {
         simulator.virtual.fault = control('fault', HTMLSelectElement).value;
         showConnection();
-        await virtualPrint(simulator, copies, onProgress);
-      } else await previewPrint(copies, onProgress);
+      }
+      await previewPrint(copies, onProgress, simulator);
       progress.textContent = 'Virtual print done. No label was printed.';
     }
   } catch (e) {
@@ -1185,8 +1253,7 @@ async function send(preview) {
     setStatus(lost ? 'The printer disconnected during the print. Reconnect and try again.' : messageOf(e), 'err');
     console.error(e);
   } finally {
-    printing = virtualBtn.disabled = modelSel.disabled = false;
-    printBtn.disabled = previewBtn.disabled = !!qrPrintError;
+    setPrinting(false);
   }
 }
 printBtn.onclick = () => send(false);
@@ -1229,6 +1296,7 @@ async function transfer(action) {
 }
 
 download.onclick = () => transfer(async () => {
+  if (!validSize(true)) return;
   if (qrEncodingError) throw Error(qrEncodingError);
   const file = await writeTemplate(snapshot(name.value.trim() || 'Label'), catalog);
   const a = document.createElement('a');
