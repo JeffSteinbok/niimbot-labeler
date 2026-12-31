@@ -10,6 +10,8 @@ A label designer that runs in your browser and prints to NIIMBOT label printers 
 
 Open **https://jeffsteinbok.github.io/niimbot-labeler/**, or run it locally by double-clicking `start.command` on a Mac.
 
+For consistently off-centre prints, use **Printer → Print Calibration** to adjust X and Y in 0.125 mm steps. **Print Preview** shows the result without a connection. The browser remembers offsets for each printer profile and label size.
+
 ## Tested printers
 
 | Printer | Prints up to | Status |

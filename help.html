@@ -194,6 +194,7 @@
         <a href="#types">Label types</a>
         <a href="#templates">Templates and JSON</a>
         <a href="#print">Printing and copies</a>
+        <a href="#calibration">Print Calibration</a>
         <a href="#virtual">Virtual printer</a>
         <hr>
         <a href="#trouble">Troubleshooting</a>
@@ -292,9 +293,11 @@
       <p>Under <b>Templates</b>, name your design and press <b>Save</b>. Reusing a name replaces that template. Select a template to load it or use × to delete it. This browser restores your last draft. Clearing site data removes both the draft and saved templates.</p>
       <dl>
         <dt>Export JSON</dt>
-        <dd>Open the design, optionally enter a name and download <code>label-template.json</code>. Check the text, QR contents and images before sharing. Printer and connection settings stay on your device.</dd>
+        <dd>Open the design, optionally enter a name and download <code>label-template.json</code>. Check the text, QR contents and images before sharing. The file includes any nonzero print offsets. Printer and Bluetooth pairing details stay on your device.</dd>
         <dt>Import JSON</dt>
         <dd>Save your work first. A valid file replaces the autosaved draft. Your saved templates stay intact until you press <b>Save</b>. Use a new name for a separate copy and check the preview because fonts may differ.</dd>
+        <dt>Print offsets</dt>
+        <dd>Import keeps your local calibration by default. If the file includes offsets, check <b>Replace my calibration</b> to use them for the selected model and imported stock. Cancel or press Escape to leave both your draft and calibration unchanged.</dd>
         <dt>File limits</dt>
         <dd>Use a version 1 file from this labeler, up to 2 MiB and 100 elements. Remove or shrink large images before exporting. Invalid files leave your work unchanged.</dd>
       </dl>
@@ -304,6 +307,14 @@
       <h2 id="print">Printing and copies</h2>
       <p>Set <b>Copies</b> to a whole number from 1 to 99 and choose <b>Light</b>, <b>Normal</b> or <b>Dark</b> under <b>Darkness</b>. <b>Print Preview</b> works without a printer and uses no labels.</p>
       <p><b>Print</b> stays disabled until you connect a printer or select <b>Virtual printer</b>. When you print, the percentage below the controls shows how much of the label has been prepared.</p>
+    </section>
+
+    <section>
+      <h2 id="calibration">Print Calibration</h2>
+      <p>If every print is off by the same amount, choose the model and label size, then open <b>Printer → Print Calibration</b>. If the print sits 1 mm too far left and 0.5 mm too low, enter <b>1</b> for X and <b>−0.5</b> for Y.</p>
+      <p>Positive X moves right and positive Y moves down as you read the label upright, even with the orientation flipped. Use the up and down arrow keys to adjust one dot (0.125 mm) at a time, up to 5 mm in either direction. Both values start at zero.</p>
+      <p>Check <b>Print Preview</b> for clipping. The entire print moves, including borders and both cable faces. The editor stays in place. Reduce the offset if ink falls off the label. A QR code must keep its four-module clear margin before you can preview or print.</p>
+      <p>This browser remembers offsets for each model and stock, including custom sizes, independently of your designs. <b>Reset to zero</b> clears only the current combination.</p>
     </section>
 
     <section>

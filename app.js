@@ -4,6 +4,7 @@ import { lookupRoll } from './roll-lookup.js';
 import { Printer, validCopies } from './printer.js';
 import { createVirtualPrinter } from './virtual-printer.js';
 import { readTemplate, writeTemplate } from './template-file.js';
+import { DPMM, LIMIT_MM, calibrate, calibrationKey, inFace, parseCalibration } from './calibration.js';
 
 /**
  * @typedef {import('./labels.js').Label} Label
@@ -24,6 +25,7 @@ import { readTemplate, writeTemplate } from './template-file.js';
  * @typedef {import('./printer.js').Progress} Progress
  * @typedef {Awaited<ReturnType<typeof createVirtualPrinter>>} VirtualPrinter
  * @typedef {ReturnType<typeof inspectJob>} PrintResult
+ * @typedef {import('./calibration.js').Calibration} Calibration
  */
 
 /** @template {HTMLElement} T
@@ -49,7 +51,6 @@ function messageOf(error) {
 // ============================================================================
 //  Design state
 // ============================================================================
-const DPMM = 8;   // 203 dpi
 const FONTS = [
   ['-apple-system, "Helvetica Neue", Arial, sans-serif', 'System sans'],
   ['"Helvetica Neue", Helvetica, Arial, sans-serif', 'Helvetica'],
@@ -227,6 +228,8 @@ function drawQR(ctx, el) {
 // Check the final dots, including borders, other elements and mirrored copies.
 /** @param {Exclude<ReturnType<typeof drawQR>, string>} code */
 function intactQR({ q, n, ms, x, y }) {
+  x += raster.dx;
+  y += raster.dy;
   const margin = 4 * ms, end = n * ms + margin;
   if (!areas().some(a => x - margin >= a.x && y - margin >= a.y &&
       x + end <= a.x + a.w && y + end <= a.y + a.h)) return false;
@@ -234,7 +237,7 @@ function intactQR({ q, n, ms, x, y }) {
   for (let dy = -margin; dy < end; dy++) for (let dx = -margin; dx < end; dx++) {
     const r = Math.floor(dy / ms), c = Math.floor(dx / ms);
     const dark = r >= 0 && r < n && c >= 0 && c < n && q.isDark(r, c);
-    if (Boolean(bits[(y + dy) * W + x + dx]) !== dark) return false;
+    if (Boolean(raster.dots[(y + dy) * W + x + dx]) !== dark) return false;
   }
   return true;
 }
@@ -287,9 +290,13 @@ function drawElement(ctx, el, clip) {
 }
 
 let qrEncodingError = '', qrPrintError = '';
+/** @type {ReturnType<typeof calibrate>} */
+let raster;
+/** @type {ReturnType<typeof drawElement>[]} */
+let codes = [];
 function render() {
   const { W, H } = dims();
-  const codes = [];
+  codes = [];
   design.width = W; design.height = H;
   dctx.fillStyle = '#fff'; dctx.fillRect(0, 0, W, H);
   for (const el of S.elements) {
@@ -305,7 +312,7 @@ function render() {
   }
   if (S.border) drawBorder(dctx);
 
-  // binarize — this is exactly what the printer gets
+  // Keep the unshifted editor dots for layout and placement.
   const d = dctx.getImageData(0, 0, W, H), p = d.data;
   bits = new Uint8Array(W * H);
   for (let i = 0; i < bits.length; i++) {
@@ -316,16 +323,7 @@ function render() {
   }
   dctx.putImageData(d, 0, 0);
 
-  // An editable template can preserve overlapping elements, but never a failed encoding.
-  qrEncodingError = codes.find(code => typeof code === 'string') || '';
-  qrPrintError = qrEncodingError;
-  if (!qrPrintError && codes.some(code => code && typeof code !== 'string' && !intactQR(code))) {
-    qrPrintError = 'Keep the QR code and its four-module margin inside the label and clear of other elements and borders.';
-  }
-  const warning = control('qrError', HTMLElement);
-  warning.textContent = qrPrintError;
-  warning.hidden = !qrPrintError;
-  syncPrintActions();
+  updatePrintRaster();
 
   // view
   drawPreview();
@@ -430,7 +428,71 @@ function drawPreview() {
 // ============================================================================
 //  Bitmap for the print head (rotate label so it runs along the feed)
 // ============================================================================
+const offsetX = control('offsetX', HTMLInputElement), offsetY = control('offsetY', HTMLInputElement);
+const resetCalibration = control('resetCalibration', HTMLButtonElement);
+const offsetError = control('offsetError', HTMLElement);
+const zero = { xMm: 0, yMm: 0 };
+let calibration = zero;
+
+/** @param {Calibration} value */
+function setOffsets(value) {
+  calibration = value;
+  offsetX.value = String(value.xMm);
+  offsetY.value = String(value.yMm);
+  offsetError.hidden = true;
+  offsetError.textContent = '';
+}
+
+function loadCalibration() {
+  const saved = localStorage.getItem(calibrationKey(currentHead(), S));
+  try { setOffsets(saved ? parseCalibration(JSON.parse(saved)) : zero); }
+  catch { setOffsets(zero); }
+}
+
+function editCalibration() {
+  try {
+    const next = parseCalibration({ xMm: offsetX.valueAsNumber, yMm: offsetY.valueAsNumber });
+    localStorage.setItem(calibrationKey(currentHead(), S), JSON.stringify(next));
+    calibration = next;
+    offsetError.textContent = '';
+  } catch (error) {
+    offsetError.textContent = messageOf(error);
+  }
+  offsetError.hidden = !offsetError.textContent;
+  updatePrintRaster();
+}
+for (const input of [offsetX, offsetY]) {
+  Object.assign(input, { min: -LIMIT_MM, max: LIMIT_MM, step: 1 / DPMM });
+  input.oninput = editCalibration;
+}
+resetCalibration.onclick = () => { setOffsets(zero); editCalibration(); };
+
+/** @param {number} count */
+const clippingWarning = count => `Print Calibration cuts off ${count} ${count === 1 ? 'dot' : 'dots'} at the printable edge.`;
+
+function updatePrintRaster() {
+  raster = calibrate(bits, dims(), labelDef(), calibration);
+  const notice = control('calibrationWarn', HTMLElement);
+  notice.textContent = !offsetError.hidden ? 'Check the offsets under Printer → Print Calibration.' :
+    raster.clipped ? clippingWarning(raster.clipped) :
+    raster.offFace ? 'Print Calibration places ink outside the label faces.' : '';
+  notice.hidden = !notice.textContent;
+
+  // An editable template can preserve overlapping elements, but never a failed encoding.
+  qrEncodingError = codes.find(code => typeof code === 'string') || '';
+  qrPrintError = qrEncodingError;
+  if (!qrPrintError && codes.some(code => code && typeof code !== 'string' && !intactQR(code))) {
+    qrPrintError = 'Keep the QR code and its four-module margin inside the label and clear of other elements and borders.' +
+      (raster.dx || raster.dy ? ' Check Print Calibration.' : '');
+  }
+  const warning = control('qrError', HTMLElement);
+  warning.textContent = qrPrintError;
+  warning.hidden = !qrPrintError;
+  syncPrintActions();
+}
+
 function printBitmap() {
+  if (!offsetError.hidden) throw Error(offsetError.textContent);
   if (qrPrintError) throw Error(qrPrintError);
   const { W, H, head } = dims();
   const ccw = control('orient', HTMLSelectElement).value === 'ccw';
@@ -444,7 +506,7 @@ function printBitmap() {
       if (yy < 0 || yy >= H) continue;
       const x = ccw ? W - 1 - r : r;
       const y = ccw ? yy : H - 1 - yy;
-      if (bits[y * W + x]) row[c >> 3] |= 0x80 >> (c & 7);
+      if (raster.dots[y * W + x]) row[c >> 3] |= 0x80 >> (c & 7);
     }
     rows.push(row);
   }
@@ -827,6 +889,7 @@ presetSel.innerHTML = PRINTERS.map(p => `<optgroup label="${p.name}">` +
 
 // Select the current label, under the current printer when that printer lists it.
 function syncPicker() {
+  loadCalibration();
   const values = [...presetSel.options].map(o => o.value);
   presetSel.value = values.find(v => v === `${currentHead()}:${S.label}`) ||
     values.find(v => v.split(':')[1] === S.label) || 'custom';
@@ -861,7 +924,7 @@ function selectPrinter(head) {
 }
 presetSel.onchange = () => {
   if (printing) { syncPicker(); return; }
-  if (presetSel.value === 'custom') { S.label = null; buildProps(); render(); return; }
+  if (presetSel.value === 'custom') { S.label = null; loadCalibration(); buildProps(); render(); return; }
   const [head, id] = presetSel.value.split(':');
   if (+head !== currentHead()) selectPrinter(head);
   const l = LABELS.find(l => l.id === id);
@@ -1102,7 +1165,7 @@ function inspectionSettings() {
     return `“${el.text.split('\n')[0].slice(0, 30)}”`;
   });
   return { ...dims(), def: labelDef(), flipped: control('orient', HTMLSelectElement).value === 'ccw',
-    protocol: control('protocol', HTMLSelectElement).value, clipped };
+    protocol: control('protocol', HTMLSelectElement).value, clipped, calibration, lostDots: raster.clipped };
 }
 
 // Lay the received rows on the label (centred across it, row 0 at the leading end) and list problems.
@@ -1112,14 +1175,6 @@ function inspectJob(job, settings = inspectionSettings()) {
   const dots = new Uint8Array(W * full);
   const cols = job.cols;
   const shift = cols >= full ? Math.floor((cols - full) / 2) : -Math.floor((full - cols) / 2);
-  /** @param {number} x @param {number} y */
-  const inFace = (x, y) => {
-    if (def?.panels) return def.panels.some(([px, py, pw, ph]) =>
-      x >= Math.floor(px * DPMM) && x < Math.ceil((px + pw) * DPMM) && y >= Math.floor(py * DPMM) && y < Math.ceil((py + ph) * DPMM));
-    const circles = def?.circles;
-    if (circles) return circles.at.some(cx => Math.hypot(x + .5 - cx * DPMM, y + .5 - full / 2) <= circles.d * DPMM / 2);
-    return true;
-  };
   let sent = 0, offLabel = 0, offFace = 0;
   job.raster.forEach((row, r) => row && row.forEach((byte, i) => {
     for (let b = 0; b < 8; b++) {
@@ -1129,11 +1184,12 @@ function inspectJob(job, settings = inspectionSettings()) {
       if (flipped) { x = W - 1 - x; y = full - 1 - y; }
       if (x < 0 || x >= W || y < 0 || y >= full) { offLabel++; continue; }
       dots[y * W + x] = 1;
-      if (!inFace(x, y)) offFace++;
+      if (!inFace(def, full, x, y)) offFace++;
     }
   }));
 
   const warnings = [...job.errors];
+  if (settings.lostDots) warnings.push(clippingWarning(settings.lostDots));
   const missing = job.raster.filter(r => !r).length;
   if (missing) warnings.push(`${missing} of ${job.raster.length} rows never arrived.`);
   if (job.raster.length !== W) warnings.push(`The job is ${job.raster.length} rows long; this label is ${W}.`);
@@ -1211,7 +1267,8 @@ function showResult(r) {
   control('jobInfo', HTMLElement).textContent =
     `${printerFor(r.head).name} · ${r.protocol} protocol · darkness ${job.density} · ` +
     `${job.labelType === 5 ? 'transparent' : 'gap'} stock · ${job.copies} cop${job.copies > 1 ? 'ies' : 'y'} · ` +
-    `${job.raster.length} × ${job.cols} dots in ${job.packets} packets`;
+    `${job.raster.length} × ${job.cols} dots in ${job.packets} packets` +
+    (r.calibration.xMm || r.calibration.yMm ? ` · X ${r.calibration.xMm} mm, Y ${r.calibration.yMm} mm` : '');
   const list = control('jobWarnings', HTMLElement);
   list.replaceChildren(...(r.warnings.length ? r.warnings : ['No problems found.']).map(t => Object.assign(document.createElement('li'), { textContent: t })));
   list.className = r.warnings.length ? 'warn' : 'muted';
@@ -1320,7 +1377,7 @@ const copiesInput = control('copies', HTMLInputElement), copiesWarn = control('c
 copiesInput.oninput = () => { copiesWarn.hidden = validCopies(copiesInput.valueAsNumber); };
 /** @param {boolean} preview */
 function canSend(preview) {
-  return !printing && !qrPrintError && (preview || (!connecting && (sim || Printer).connected));
+  return !printing && offsetError.hidden && !qrPrintError && (preview || (!connecting && (sim || Printer).connected));
 }
 function syncPrintActions() {
   printBtn.disabled = !canSend(false);
@@ -1332,7 +1389,7 @@ function syncPrintActions() {
 function setPrinting(active) {
   printing = active;
   syncPrintActions();
-  for (const field of [modelSel, presetSel, lengthInput, heightInput,
+  for (const field of [modelSel, presetSel, lengthInput, heightInput, offsetX, offsetY, resetCalibration,
     copiesInput, control('useRoll', HTMLButtonElement), control('protocol', HTMLSelectElement),
     control('orient', HTMLSelectElement), control('density', HTMLSelectElement)]) field.disabled = active;
   control('tplList', HTMLElement).inert = active;
@@ -1431,15 +1488,30 @@ async function transfer(action) {
 
 download.onclick = () => transfer(async () => {
   if (!validSize(true)) return;
+  if (!offsetError.hidden) throw Error(offsetError.textContent);
   if (qrEncodingError) throw Error(qrEncodingError);
-  const file = await writeTemplate(snapshot(name.value.trim() || 'Label'), catalog);
+  const offsets = calibration.xMm || calibration.yMm ? calibration : undefined;
+  const file = await writeTemplate(snapshot(name.value.trim() || 'Label'), catalog, offsets);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
   a.download = 'label-template.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  report('Exported the current design. Check the file before sharing.');
+  report(`Exported the current design${offsets ? ' with print offsets' : ''}. Check the file before sharing.`);
 });
+
+/** @param {import('./calibration.js').Stock} stock @param {Calibration} offsets */
+async function chooseCalibration(stock, offsets) {
+  const dialog = control('importCalibration', HTMLDialogElement);
+  const apply = control('applyCalibration', HTMLInputElement);
+  apply.checked = false;
+  dialog.returnValue = '';
+  control('importHint', HTMLElement).textContent =
+    `This file includes X ${offsets.xMm} mm and Y ${offsets.yMm} mm. By default, the ${printerFor(currentHead()).name} keeps its local offsets for ${stock.h} × ${stock.len} mm stock.`;
+  dialog.showModal();
+  await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+  return dialog.returnValue !== 'import' ? 'cancel' : apply.checked ? 'apply' : 'keep';
+}
 
 open.onclick = () => picker.click();
 picker.onchange = () => {
@@ -1447,10 +1519,18 @@ picker.onchange = () => {
   picker.value = '';
   if (!file) return;
   transfer(async () => {
-    const before = JSON.stringify(snapshot(name.value));
-    const { design, images } = await readTemplate(file, catalog);
-    if (before !== JSON.stringify(snapshot(name.value)) || printing) {
-      throw Error('The design changed or a print is running. Try importing again.');
+    const state = () => JSON.stringify([snapshot(name.value), currentHead(), offsetX.value, offsetY.value]);
+    const before = state();
+    const checkUnchanged = () => {
+      if (before !== state() || printing) throw Error('The design changed or a print is running. Try importing again.');
+    };
+    const { design, images, calibration } = await readTemplate(file, catalog);
+    checkUnchanged();
+    if (calibration) {
+      const choice = await chooseCalibration(design, calibration);
+      if (choice === 'cancel') { report('Import cancelled.'); return; }
+      checkUnchanged();
+      if (choice === 'apply') localStorage.setItem(calibrationKey(currentHead(), design), JSON.stringify(calibration));
     }
     imgCache.clear();
     images.forEach((image, src) => imgCache.set(src, image));

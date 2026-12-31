@@ -3,6 +3,7 @@ import html from '../index.html?raw';
 import qrSource from '../qrcode.js?raw';
 import { LABELS, PRINTERS } from '../labels.js';
 import { virtualDevice } from '../virtual-printer.js';
+import { calibrationKey } from '../calibration.js';
 import standard from './fixtures/roll-1000168.json';
 import cable from './fixtures/roll-1001190.json';
 
@@ -206,6 +207,113 @@ test.each(['cw', 'ccw'])('%s rotates asymmetric corner dots and centres 100 dots
   const result = window.inspectJob({ raster: rows, cols: width, errors: [], ended: true });
   expect(result.dots).toEqual(window.bits);
   expect(result.warnings.join(' ')).toMatch(/outside the flag faces/);
+});
+
+test.each([
+  [192, 'cw', 3, -5], [192, 'ccw', -3, 5], [96, 'cw', -3, 5], [96, 'ccw', 3, -5],
+])('calibration on %i %s moves the finished dots once before packing', async (head, orientation, dx, dy) => {
+  change('#model', head);
+  change('#orient', orientation);
+  window.loadDesign({ ...empty, elements: [line(32, 12), line(311, 65)] });
+  const editor = window.design.toDataURL(), original = window.bits.slice();
+  const before = window.snapshot('original');
+  input('#offsetX', dx / 8);
+  input('#offsetY', dy / 8);
+  const expected = new Uint8Array(320 * 96);
+  expected[(12 + dy) * 320 + 32 + dx] = expected[(65 + dy) * 320 + 311 + dx] = 1;
+  const { rows } = window.printBitmap();
+  const row = orientation === 'cw' ? 32 + dx : 319 - (32 + dx);
+  const col = orientation === 'cw' ? 95 - (12 + dy) : 12 + dy;
+  expect(rows[row][col >> 3]).toBe(128 >> (col % 8));
+  window.render();
+  const preview = await window.previewPrint();
+  expect(preview.job.raster).toEqual(rows);
+  expect(preview.dots).toEqual(expected);
+  expect(preview.warnings).toEqual([]);
+  expect(window.snapshot('original')).toEqual(before);
+  expect(window.design.toDataURL()).toBe(editor);
+  expect(window.bits).toEqual(original);
+  click('#resetCalibration');
+  expect(window.inspectJob({ ...preview.job, raster: window.printBitmap().rows }).dots).toEqual(original);
+});
+
+test('border and both cable faces shift together and lost ink never wraps', async () => {
+  window.loadDesign({ len: 74, h: 12.5, label: 'cable-12.5x109', mirror: true, border: true,
+    elements: [line(40, 20, 5, 4), line(295, 10)] });
+  const expected = new Uint8Array(592 * 100);
+  let lost = 0;
+  window.bits.forEach((bit, i) => {
+    if (!bit) return;
+    if (i % 592 >= 576 || i < 8 * 592) lost++;
+    else expected[i + 16 - 8 * 592] = 1;
+  });
+  input('#offsetX', 2);
+  input('#offsetY', -1);
+  expect(lost).toBeGreaterThan(0);
+  expect($('#calibrationWarn').textContent).toContain('cuts off ' + lost);
+  const result = await window.previewPrint();
+  expect(result.dots).toEqual(expected);
+  expect(result.warnings.join(' ')).toContain('cuts off ' + lost);
+  expect(result.warnings.join(' ')).toContain('outside the flag faces');
+  expect(result.dots[12 * 592 + 56]).toBe(1);
+  expect(result.dots[12 * 592 + 352]).toBe(1);
+});
+
+test('even a one-dot loss of a QR quiet zone blocks both actions, including mirrored flags', async () => {
+  await window.connectVirtual();
+  const print = vi.spyOn(window.sim, 'printBitmap');
+  for (const stock of [empty, { len: 74, h: 12.5, label: 'cable-12.5x109', mirror: true }]) {
+    const qr = { type: 'qr', x: stock.mirror ? 12 : 0, y: 10, w: 29, h: 29, text: 'A', ecc: 'M' };
+    window.loadDesign({ ...stock, elements: [qr] });
+    expect($('#printBtn').disabled).toBe(false);
+    input('#offsetX', -0.125);
+    expect($('#qrError').textContent).toContain('four-module margin');
+    expect($('#printBtn').disabled).toBe(true);
+    expect($('#previewBtn').disabled).toBe(true);
+    expect(() => window.printBitmap()).toThrow(/Print Calibration/);
+    await window.send(true);
+    await window.send(false);
+    input('#offsetX', 0.125);
+    expect($('#printBtn').disabled).toBe(false);
+  }
+  expect(print).not.toHaveBeenCalled();
+});
+
+test('calibration follows model, stock and custom dimensions and ignores corrupt local entries', async () => {
+  const offsets = () => [$('#offsetX').valueAsNumber, $('#offsetY').valueAsNumber];
+  input('#offsetX', 0.125);
+  preset('96:12x40');
+  expect(offsets()).toEqual([0, 0]);
+  input('#offsetY', -1);
+  preset('custom');
+  expect(offsets()).toEqual([0, 0]);
+  input('#labelLen', 41.5);
+  input('#offsetY', 2);
+  input('#labelH', 11.5);
+  expect(offsets()).toEqual([0, 0]);
+  input('#labelH', 12);
+  expect(offsets()).toEqual([0, 2]);
+  click('#resetCalibration');
+  preset('96:12x40');
+  expect(offsets()).toEqual([0, -1]);
+  change('#model', 192);
+  expect(offsets()).toEqual([0.125, 0]);
+  const key = calibrationKey(192, empty), previous = localStorage.getItem(key);
+  for (const invalid of ['', '0.1', '-5.125', '6']) {
+    input('#offsetY', invalid);
+    expect($('#offsetError').hidden).toBe(false);
+    expect($('#previewBtn').disabled).toBe(true);
+    expect(() => window.printBitmap()).toThrow(/offsets/);
+    await $('#exportTpl').onclick();
+    expect($('#templateStatus').textContent).toMatch(/offsets/);
+    expect(localStorage.getItem(key)).toBe(previous);
+  }
+  for (const bad of ['{', '{"xMm":1,"yMm":null}', '{"xMm":0,"yMm":2,"extra":1}']) {
+    localStorage.setItem(key, bad);
+    window.loadDesign(empty);
+    expect(offsets()).toEqual([0, 0]);
+    expect($('#previewBtn').disabled).toBe(false);
+  }
 });
 
 test('25 mm stock centres the D101 print area and clips ink past the 192-dot head', async () => {

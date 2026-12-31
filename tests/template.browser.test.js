@@ -16,6 +16,24 @@ const design = {
 const file = { format: 'niimbot-labeler', version: 1, design };
 const read = value => readTemplate(new Blob([JSON.stringify(value)]), catalog);
 
+test('optional calibration is exact, dot-aligned and separate from the version 1 design', async () => {
+  expect((await read(file)).calibration).toBeUndefined();
+  const calibration = { xMm: -5, yMm: 0.125 };
+  const exported = await writeTemplate(design, catalog, calibration);
+  expect(JSON.parse(await exported.text())).toEqual({ ...file, calibration });
+  expect((await readTemplate(exported, catalog)).calibration).toEqual(calibration);
+  for (const invalid of [
+    null, false, 0, [], {}, { xMm: 0 }, { yMm: 0 }, { xMm: '1', yMm: 0 },
+    { xMm: 0, yMm: false }, { xMm: 0, yMm: null }, { xMm: 0.1, yMm: 0 },
+    { xMm: -5.125, yMm: 0 }, { xMm: 0, yMm: 5.125 }, { ...calibration, device: 'unexpected' },
+  ]) {
+    await expect(read({ ...file, calibration: invalid })).rejects.toThrow(/Calibration|offsets/);
+  }
+  const overflow = (await exported.text()).replace('"xMm":-5', '"xMm":1e999');
+  await expect(readTemplate(new Blob([overflow]), catalog)).rejects.toThrow(/offsets/);
+  await expect(writeTemplate(design, catalog, { xMm: 0, yMm: 0.01 })).rejects.toThrow(/offsets/);
+});
+
 function png(width = 2) {
   const canvas = document.createElement('canvas');
   canvas.width = width;

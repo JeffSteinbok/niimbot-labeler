@@ -61,11 +61,16 @@
   .simbar select { width: auto; }
   dialog { width: min(900px, 94vw); border: 1px solid var(--line); border-radius: 10px; padding: 18px; color: var(--ink); }
   dialog::backdrop { background: rgba(0,0,0,.4); }
-  #textFull { max-width: 24rem; }
-  #textFull h2 { font-size: 16px; text-transform: none; letter-spacing: normal; color: var(--ink); }
-  #textFull p { font-size: 14px; line-height: 1.5; }
-  #textFull form { display: flex; justify-content: end; flex-wrap: wrap; gap: 8px; }
-  #textFull button { min-height: 36px; }
+  .prompt { max-width: 24rem; }
+  .prompt h2 { font-size: 16px; text-transform: none; letter-spacing: normal; color: var(--ink); }
+  .prompt p { font-size: 14px; line-height: 1.5; }
+  .prompt form { display: flex; justify-content: end; flex-wrap: wrap; gap: 8px; }
+  .prompt button { min-height: 36px; }
+  #calibration { margin-top: 12px; }
+  #calibration .muted { margin: 6px 0; }
+  #calibration label { color: var(--ink); }
+  #calibration input { margin: 4px 0; }
+  #calibrationWarn { flex-basis: 100%; margin: 0; }
   #undoText { float: right; padding: 4px 8px; color: var(--accent-strong); }
   .preview-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   #previewTitle { flex: 1 1 18rem; margin: 0; font-size: .875rem; letter-spacing: normal; text-transform: none; color: var(--ink); }
@@ -161,7 +166,7 @@
     header { gap: 6px 10px; padding: 8px 12px; }
     header button { padding-inline: 8px; }
     .workspace { --stage-height: min(22dvh, 184px); scroll-padding-block: 8px; }
-    #qrError, .right :is(h2, input, select, textarea, button), .printbar :is(input, select, button) { scroll-margin-top: var(--stage-height); }
+    #qrError, #calibration :is(summary, input, button), .right :is(h2, input, select, textarea, button), .printbar :is(input, select, button) { scroll-margin-top: var(--stage-height); }
     main { display: flex; flex-direction: column; flex: none; }
     .editor { order: -1; display: flex; flex-direction: column; padding: 12px; }
     .center { display: contents; }
@@ -273,6 +278,22 @@
       <h2>Printer</h2>
       <label for="model">Model</label>
       <select id="model"></select>
+      <details id="calibration">
+        <summary>Print Calibration</summary>
+        <p class="muted" id="offsetHint">Adjust the print for this model and label size. Each step moves one dot (0.125 mm). Check Print Preview.</p>
+        <div class="grid2">
+          <div><label for="offsetX">Horizontal X (mm)</label>
+            <input type="number" id="offsetX" required aria-describedby="xDirection offsetHint offsetError">
+            <span class="muted" id="xDirection">− Left / + Right</span>
+          </div>
+          <div><label for="offsetY">Vertical Y (mm)</label>
+            <input type="number" id="offsetY" required aria-describedby="yDirection offsetHint offsetError">
+            <span class="muted" id="yDirection">− Up / + Down</span>
+          </div>
+        </div>
+        <p id="offsetError" role="alert" class="warn" hidden></p>
+        <button type="button" id="resetCalibration" style="margin-top:8px">Reset to zero</button>
+      </details>
       <details style="margin-top:12px">
         <summary>Troubleshooting</summary>
         <label for="protocol">Protocol</label>
@@ -319,6 +340,7 @@
     </aside>
 
     <div class="printbar">
+      <div id="calibrationWarn" role="alert" class="warn" hidden></div>
       <div class="field"><label for="copies">Copies</label><input id="copies" type="number" min="1" max="99" value="1" step="1" required aria-describedby="copiesWarn"></div>
       <div class="field"><label for="density">Darkness</label>
         <select id="density"><option value="1">Light</option><option value="2" selected>Normal</option><option value="3">Dark</option></select>
@@ -341,7 +363,16 @@
   Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.
 </footer>
 <input type="file" id="fileIn" accept="image/*" hidden>
-<dialog id="textFull" aria-labelledby="fullTitle" aria-describedby="fullHint">
+<dialog id="importCalibration" class="prompt" aria-labelledby="importTitle" aria-describedby="importHint">
+  <h2 id="importTitle">Import design</h2>
+  <p id="importHint"></p>
+  <label class="check"><input type="checkbox" id="applyCalibration">Replace my calibration with the file’s offsets</label>
+  <form method="dialog" style="margin-top:16px">
+    <button value="cancel">Cancel</button>
+    <button value="import" class="primary" autofocus>Import design</button>
+  </form>
+</dialog>
+<dialog id="textFull" class="prompt" aria-labelledby="fullTitle" aria-describedby="fullHint">
   <h2 id="fullTitle">No clear space for text</h2>
   <p id="fullHint">Move or resize an item and try again, or add text on top and drag it into place.</p>
   <form method="dialog">
