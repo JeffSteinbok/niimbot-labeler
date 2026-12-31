@@ -1,40 +1,29 @@
-# Niimbot Labeler
+# NIIMBOT Labeler
 
-A small label designer that prints to Niimbot label printers over Bluetooth, straight from Chrome.
+A label designer that runs in your browser and prints to NIIMBOT label printers over Bluetooth, including the D11, D101 and D110, which [NIIMBOT's own desktop app for Windows and macOS](https://www.niimbot.com/us/downloadCenter) does not list as supported (checked December 2026).
 
-## Use it
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/JeffSteinbok/niimbot-labeler/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JeffSteinbok/niimbot-labeler/actions/workflows/ci.yml)
+[![GitHub Pages](https://github.com/JeffSteinbok/niimbot-labeler/actions/workflows/pages/pages-build-deployment/badge.svg)](https://jeffsteinbok.github.io/niimbot-labeler/)
+[![Open the labeler](https://img.shields.io/badge/Open%20the-labeler-2f5bea)](https://jeffsteinbok.github.io/niimbot-labeler/)
 
-**Open https://jeffsteinbok.github.io/niimbot-labeler/** in Chrome or Edge on desktop or Android. Printing uses Web Bluetooth, which Safari and iOS don't have.
+## Start it
 
-### Offline
+Open **https://jeffsteinbok.github.io/niimbot-labeler/**, or run it locally by double-clicking `start.command` on a Mac.
 
-Double-click `start.command`. It serves this folder on `http://localhost:8765/` (this Mac only) and opens it in Google Chrome.
+## Tested printers
 
-## Features
+| Printer | Prints up to | Status |
+|---|---|---|
+| NIIMBOT D101 | 24 mm wide | Tested on real hardware by Jeff Steinbok with 12 × 40 mm and 12.5 × 74+35 mm cable labels |
+| NIIMBOT D11 | 12 mm wide | Supported, untested on hardware |
+| NIIMBOT D110 | 12 mm wide | Supported, untested on hardware |
+| Virtual printer | Acts as either of the above | Built in, for trying the app without a printer |
 
-- Printers: D101 (prints up to 24 mm wide, the default) and D11 / D110 (prints up to 12 mm wide). The protocol follows the printer (newer/B1-style for D101, classic for D11/D110) until you pick one under Troubleshooting.
-- Label types grouped by printer (rectangle, round, cable flag, transparent) plus custom sizes in millimetres, normal or flipped 180°. New labels start at 12 × 40 mm. The preview shows the label's outline, including the cable tail, and shades anything the head can't print.
-- Text, QR codes, icons and images, with move, duplicate and layering. Images are converted to black and white with an adjustable threshold.
-- Copies and print darkness.
+## Links
 
-## Print check
-
-With the server running, open `http://localhost:8765/check.html`. It prints the sample cable label to a fake printer, decodes what would have been sent over Bluetooth, and checks that all of it lands on the two flag faces. It can't tell you what paper does.
-
-## Adding a label you own
-
-Add a row to `LABELS` in `labels.js`; the comments there describe each field. For example, a 19 × 35 mm rectangle:
-
-```js
-{ id: '19x35', len: 35, h: 19 },
-```
-
-`h` is the width across the print head (the first number on Niimbot listings) and `len` is the length along the feed. It appears under every printer whose rolls can be that wide.
-
-## Saved data
-
-The current label, printer settings and templates are stored in the browser's local storage, not in this folder, and each site has its own. Templates saved at `localhost:8765` don't appear on the GitHub Pages site, or the other way round. The same goes for another local port. Clearing the browser's site data deletes them.
-
-## Credits
-
-`qrcode.js` is the QR Code Generator for JavaScript by Kazuhiko Arase, MIT licensed.
+- [The labeler](https://jeffsteinbok.github.io/niimbot-labeler/)
+- [Help](https://jeffsteinbok.github.io/niimbot-labeler/help.html)
+- [Development](DEVELOPMENT.md)
+- [License](LICENSE)
+- [Issues](https://github.com/JeffSteinbok/niimbot-labeler/issues)

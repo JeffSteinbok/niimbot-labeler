@@ -16,14 +16,17 @@ const PRINTERS = [
 //  media  'gap' (default) or 'transparent'
 //  circles  round only: diameter d and centres along the length, mm
 //  tail     cable only: unprinted wrap strip after the flags, mm
-//  panels   cable only: the two flag faces [x, y, width, height], mm
+//  panels   cable only: the two flag faces [x, y, width, height], mm; same size, len/2 apart
 //  note     extra name shown in the picker
+//  official   the stock's name in the NIIMBOT app, when known
+//  niimbotId  its ID in the NIIMBOT app, when known
 //
 //  Labels are listed under every printer whose maxStock is at least h, in this order.
 const LABELS = [
-  { id: '12x40', len: 40, h: 12, note: 'standard roll' },
+  { id: '12x40', len: 40, h: 12, note: 'standard roll', official: 'T12*40-155WHITE', niimbotId: 1000168 },
   { id: 'cable-12.5x109', len: 74, h: 12.5, shape: 'cable', note: 'cable flag',
-    tail: { len: 35, h: 7 }, panels: [[1.5, 0.7, 34.4, 11.2], [38.2, 0.7, 34.4, 11.2]] },
+    official: 'T12.5*74+35-65White INNPRO', niimbotId: 1001190,
+    tail: { len: 35, h: 7 }, panels: [[1.5, 0.7, 34, 11.1], [38.5, 0.7, 34, 11.1]] },
 
   { id: '12x22', len: 22, h: 12 },
   { id: '12x30', len: 30, h: 12 },
