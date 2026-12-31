@@ -387,6 +387,7 @@ function render() {
     vctx.restore();
   }
   syncLabelInfo();
+  scheduleTextWarning();
   save();
 }
 
@@ -674,7 +675,7 @@ function revealProperties() {
   // Leave the keyboard closed on touch. Tab goes straight to the first editable field.
   const title = control('propertiesTitle', HTMLElement);
   title.focus({ preventScroll: true });
-  if (title.getBoundingClientRect().top < stage.getBoundingClientRect().bottom) {
+  if (title.getBoundingClientRect().top < textWarn.getBoundingClientRect().bottom) {
     title.scrollIntoView({ block: 'start' });
   } else {
     props.querySelector('textarea, input, button')?.scrollIntoView({ block: 'nearest' });
@@ -1214,12 +1215,32 @@ async function newVirtualPrinter() {
   return printer;
 }
 
-// Elements that lose ink: past their own box, the printable area or (mirrored) the fold.
+// Keep the raster scan out of pointer moves and rapid typing. Announce only changes
+// in clipping state, even when several boxes are cut off or the text keeps changing.
+const textWarn = control('textWarn', HTMLElement);
+/** @type {number | undefined} */
+let textWarnTimer;
+function scheduleTextWarning() {
+  clearTimeout(textWarnTimer);
+  textWarnTimer = setTimeout(() => {
+    const text = S.elements.filter(el => el.type === 'text');
+    const clipped = text.length > 0 && text.some(clippingTest());
+    const message = clipped ? 'Some text is cut off. Check the preview.' : '';
+    if (textWarn.textContent !== message) textWarn.textContent = message;
+  }, 150);
+}
+
 function clippedElements() {
+  return S.elements.filter(clippingTest());
+}
+
+// Elements that lose ink: past their own box, the printable area or (mirrored) the fold.
+/** @returns {(el: EditorElement) => boolean} */
+function clippingTest() {
   const { W, H } = dims(), M = 400;
   const c = document.createElement('canvas'); c.width = W + 2 * M; c.height = H + 2 * M;
   const g = context(c, true);
-  return S.elements.filter(el => {
+  return el => {
     let x0 = 0, x1 = W, y0 = 0, y1 = H;
     if (mirrored()) { x0 = faceOf(el) * W / 2; x1 = x0 + W / 2; }
     if (el.x >= x1 || el.y >= y1 || el.x + el.w <= x0 || el.y + el.h <= y0) return true;
@@ -1237,7 +1258,7 @@ function clippedElements() {
       if (x < Math.floor(x0) || x >= Math.ceil(x1) || y < Math.floor(y0) || y >= Math.ceil(y1)) return true;
     }
     return false;
-  });
+  };
 }
 
 // Capture the stock and clipping checks alongside the bitmap, before any asynchronous writes.

@@ -51,7 +51,7 @@
   #rollResult { overflow-wrap: anywhere; }
   header { flex-wrap: wrap; row-gap: 8px; }
   #status { overflow-wrap: anywhere; }
-  .workspace { flex: 1; display: flex; flex-direction: column; overflow: auto; }
+  .workspace { --warning-height: 18px; flex: 1; display: flex; flex-direction: column; overflow: auto; }
   #virtualBtn[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
   #virtualBtn[aria-pressed=true]:enabled:hover { border-color: var(--accent-pressed); color: var(--accent-pressed); }
   #virtualBtn[aria-pressed=true]:enabled:active { background: #ffdfdc; }
@@ -128,6 +128,8 @@
   .stage { background: repeating-conic-gradient(#e9e9e4 0 25%, #f1f1ed 0 50%) 0 0 / 16px 16px; border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; justify-content: safe center; align-items: center; min-height: clamp(140px, 50dvh - 170px, 240px); overflow: auto; }
   #view { display: block; flex: none; filter: drop-shadow(0 2px 8px rgba(0,0,0,.14)); cursor: default; touch-action: none; }
   .warn { color: var(--danger); font-size: 12px; line-height: 1.45; margin: 6px 0; }
+  /* Reserve one line so a clipping warning never moves the controls. */
+  #textWarn { margin: 0; min-height: var(--warning-height); line-height: var(--warning-height); }
   .hint { font-size: 12px; color: var(--muted); margin: 10px 2px 0; }
   .printbar { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; background: var(--panel); border-top: 1px solid var(--line); padding: 12px; }
   .printbar label { margin-top: 0; }
@@ -169,14 +171,15 @@
   @media (max-width: 900px) {
     header { gap: 6px 10px; padding: 8px 12px; }
     header button { padding-inline: 8px; }
-    .workspace { --stage-height: min(22dvh, 184px); scroll-padding-block: 8px; }
     #qrError, #calibration :is(summary, input, button), .right :is(h2, input, select, textarea, button), .printbar :is(input, select, button) { scroll-margin-top: var(--stage-height); }
+    .workspace { --stage-height: min(22dvh, 184px); --canvas-height: calc(var(--stage-height) - var(--warning-height)); scroll-padding-block: 8px; }
     main { display: flex; flex-direction: column; flex: none; }
     .editor { order: -1; display: flex; flex-direction: column; padding: 12px; }
     .center { display: contents; }
     .toolbar [role=group] { flex-grow: 1; }
     .toolbar button { flex: auto; }
-    .stage { position: sticky; top: 0; z-index: 1; min-height: 0; height: var(--stage-height); padding: 8px; }
+    .stage { position: sticky; top: 0; z-index: 1; min-height: 0; height: var(--canvas-height); padding: 2px; }
+    #textWarn { position: sticky; top: var(--canvas-height); z-index: 1; background: var(--bg); }
     aside.right, .printbar { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; }
     aside.left { border: 0; border-top: 1px solid var(--line); }
     .hint { order: 1; }
@@ -334,6 +337,7 @@
         </div>
       </div>
       <div class="stage" id="stage"><canvas id="view"></canvas></div>
+      <p id="textWarn" class="warn" role="status" aria-atomic="true"></p>
       <p id="qrError" class="warn" role="alert" tabindex="-1" hidden></p>
       <p class="hint">Dashed blue guides mark the safe area and won’t print. Drag to move or pull the corner to resize. Arrow keys nudge (hold Shift for bigger steps). Type <b>{date}</b> for today’s date.</p>
     </section>
