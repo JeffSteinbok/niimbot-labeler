@@ -21,8 +21,8 @@ Web Bluetooth only exists in a secure context, so printing needs the page to com
 | `qrcode.js` | QR Code Generator for JavaScript by Kazuhiko Arase (MIT notice in the file) |
 | `check.html` | Print checks that run in the browser |
 | `tests/` | Vitest tests, offline roll fixtures and Playwright browser checks |
-| `.github/` | CI workflow and Dependabot settings |
-| `favicon.ico`, `assets/` | Icons |
+| `.github/` | CI and Pages workflows, site staging script and Dependabot settings |
+| `favicon.ico`, `assets/` | Icons, NIIMBOT logo and social preview |
 | `start.command` | Local server launcher |
 
 ## How printing works
@@ -75,4 +75,14 @@ The CI workflow runs all three jobs on pull requests targeting `main` and on pus
 
 ## Deployment
 
-Keep asset and module paths relative because the GitHub Pages site lives under `/niimbot-labeler/`.
+With GitHub Actions selected as the Pages source, pushes to `main` run `.github/workflows/pages.yml`. The workflow uploads only the files staged by `.github/scripts/stage-pages.mjs`. The deploy job alone has Pages and OIDC write access.
+
+Keep URLs relative to `/niimbot-labeler/`. The staging script copies `index.html`, `help.html`, the linked `theme.css` stylesheet, the favicon, logo images, social preview, scripts with quoted `src` attributes and their relative static JavaScript imports. Add other public assets or dynamically loaded scripts explicitly. Keep tests, tools and configuration out of the artifact.
+
+To preview the artifact locally with Node 24, run these commands from the repository root and open `http://localhost:8765/niimbot-labeler/`.
+
+```sh
+preview=$(mktemp -d)
+node --experimental-vm-modules .github/scripts/stage-pages.mjs "$preview/niimbot-labeler"
+python3 -m http.server 8765 --bind 127.0.0.1 --directory "$preview"
+```
