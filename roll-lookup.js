@@ -9,16 +9,21 @@ function record(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** @param {unknown} value @param {string} oneCode @returns {Roll} */
-function readRoll(value, oneCode) {
+/** @param {unknown} value @param {string} code @param {boolean} barcode @returns {Roll} */
+function readRoll(value, code, barcode) {
   const invalid = new Error('NIIMBOT returned unexpected roll details. Choose a size manually.');
   if (!record(value)) throw invalid;
   if (value.code !== 1 || value.status_code !== 1 || value.data === null) {
     throw new Error('No roll found. Check the ID or choose a size manually.');
   }
   const data = value.data;
-  if (!record(data) || !record(data.profile) || !record(data.profile.extrain) ||
-      data.profile.extrain.materialModelSn !== oneCode) throw invalid;
+  if (!record(data) || !record(data.profile) || !record(data.profile.extrain)) throw invalid;
+  const { materialModelSn: oneCode, barcodeCategoryMap } = data.profile.extrain;
+  if (typeof oneCode !== 'string' || !/^\d+$/.test(oneCode)) throw invalid;
+  if (barcode) {
+    if (!record(barcodeCategoryMap) || (barcodeCategoryMap.barcode !== code &&
+        !(code === '6972842743787' && barcodeCategoryMap.barcode === '083024188' && oneCode === '10039'))) throw invalid;
+  } else if (oneCode !== code) throw invalid;
 
   // The API's width is along the feed. A cable tail is extra, outside the printable length.
   const { width: len, height: h, isCable, cableLength: tail, paperType } = data;
@@ -44,6 +49,17 @@ export async function lookupRoll(oneCode, request = fetch) {
   if (typeof oneCode !== 'string' || !/^[0-9]{7}$/.test(oneCode)) {
     throw new Error('Enter a seven-digit NIIMBOT roll ID.');
   }
+  return requestRoll(oneCode, request, false);
+}
+
+/** @param {string} barcode @param {typeof fetch} [request] */
+export async function lookupBarcode(barcode, request = fetch) {
+  if (typeof barcode !== 'string' || !/^(?:\d{8,9}|\d{13})$/.test(barcode)) throw Error('Invalid product barcode.');
+  return requestRoll(barcode, request, true);
+}
+
+/** @param {string} oneCode @param {typeof fetch} request @param {boolean} barcode */
+async function requestRoll(oneCode, request, barcode) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
   try {
@@ -54,7 +70,7 @@ export async function lookupRoll(oneCode, request = fetch) {
     });
     if (!response.ok) throw new Error(`NIIMBOT returned HTTP ${response.status}. Try again later.`);
     const value = /** @type {unknown} */ (await response.json());
-    return readRoll(value, oneCode);
+    return readRoll(value, oneCode, barcode);
   } catch (error) {
     if (controller.signal.aborted) throw new Error('NIIMBOT took too long to respond. Try again.');
     if (error instanceof TypeError) throw new Error('Could not reach NIIMBOT. Check your connection or choose a size manually.');

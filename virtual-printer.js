@@ -37,6 +37,10 @@ export function virtualDevice(name) {
   const receive = async bytes => {
     if (!device.gatt.connected) throw new Error('GATT Server is disconnected.');
     const cmd = bytes[2], len = bytes[3], d = Array.from(bytes.slice(4, 4 + len));
+    if (cmd === 26) {
+      if (device.fault !== 'noreply') notify(27, device.rollTag);
+      return;
+    }
     if (cmd === 0x21) { device.job = newJob(); failed = false; }
     const job = device.job;
     job.packets++;
@@ -95,7 +99,7 @@ export function virtualDevice(name) {
     },
   };
   const device = Object.assign(new EventTarget(), {
-    name, fault: '', job: newJob(), gatt,
+    name, fault: '', job: newJob(), gatt, rollTag: [0],
     bluetooth: { requestDevice: async () => device },
   });
   return device;

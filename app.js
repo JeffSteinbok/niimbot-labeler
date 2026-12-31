@@ -1,7 +1,8 @@
 // @ts-check
 import { drawMarks } from './test-pattern.js';
-import { PRINTERS, LABELS, LENGTH, HEIGHT } from './labels.js';
-import { lookupRoll } from './roll-lookup.js';
+import { PRINTERS, LABELS, LENGTH, HEIGHT, detectPrinterModel } from './labels.js';
+import { lookupBarcode, lookupRoll } from './roll-lookup.js';
+import { identifyRoll, matchesRoll, matchPreset, parseRollTag } from './roll-detection.js';
 import { Printer, validCopies } from './printer.js';
 import { createVirtualPrinter } from './virtual-printer.js';
 import { readTemplate, writeTemplate } from './template-file.js';
@@ -1083,8 +1084,7 @@ function setupRollLookup() {
     try {
       const roll = await lookupRoll(code.value);
       // Keep geometry, media settings and printer selection under local control.
-      const preset = LABELS.find(l => String(l.niimbotId) === roll.oneCode &&
-        l.len === roll.len && l.h === roll.h && (l.tail?.len ?? 0) === roll.tail && roll.paperType === 1);
+      const preset = matchPreset(roll);
       result.textContent = `${roll.name} · ${roll.h} × ${roll.len} mm` +
         (roll.tail ? ` + ${roll.tail} mm tail` : '');
       if (!preset) {
@@ -1112,6 +1112,118 @@ function setupRollLookup() {
     }
   };
 }
+
+// Detection is scoped to one physical connection. Never cache a tag in the draft.
+const detectRoll = control('detectRoll', HTMLButtonElement);
+const rollMessage = control('detectedRoll', HTMLElement);
+const useDetectedRoll = control('useDetectedRoll', HTMLButtonElement);
+const lookupDetectedRoll = control('lookupDetectedRoll', HTMLButtonElement);
+const confirmRoll = control('confirmRoll', HTMLButtonElement);
+const supportsDetection = () => Printer.connected && detectPrinterModel(Printer.device?.name)?.head === 192;
+const stockKey = () => JSON.stringify([currentHead(), stock().label, stock().len, stock().h, !!pattern]);
+/** @type {import('./roll-detection.js').Tag | null} */
+let tag = null;
+/** @type {Label | undefined} */
+let detected;
+let reading = false, generation = 0, readIssue = '', confirmed = '';
+const mismatch = () => detected && !matchesRoll(detected, stock(), labelDef());
+const needsCheck = () => !!readIssue || !detected;
+function rollBlocked() {
+  return supportsDetection() && (reading || currentHead() !== 192 || !sizeWarn.hidden ||
+    mismatch() || (needsCheck() && confirmed !== stockKey()));
+}
+
+function syncDetection() {
+  const panel = control('rollDetection', HTMLElement);
+  panel.hidden = !Printer.connected;
+  if (panel.hidden) return;
+  const supported = supportsDetection();
+  const locked = reading || printing || connecting;
+  detectRoll.disabled = locked || !supported;
+  useDetectedRoll.disabled = lookupDetectedRoll.disabled = confirmRoll.disabled = locked;
+  useDetectedRoll.hidden = !mismatch() || currentHead() !== 192;
+  lookupDetectedRoll.hidden = !tag || !!detected;
+  confirmRoll.hidden = !supported || !!mismatch() || !needsCheck() || confirmed === stockKey() || !sizeWarn.hidden;
+  const selected = labelDef() ? labelName(/** @type {Label} */ (labelDef())) : `${stock().h} × ${stock().len} mm custom`;
+  const match = detected ? `Detected ${labelName(detected)}.` : '';
+  const message = !supported ? 'Roll detection unavailable. Choose the size manually.' :
+    reading ? 'Checking roll…' :
+    currentHead() !== 192 ? 'Choose D101 to match the connected printer.' :
+    mismatch() ? `${readIssue} ${match} Selected ${selected}. Match the roll before printing.`.trim() :
+    needsCheck() ? (confirmed === stockKey() ? `Manually confirmed ${selected}.` :
+      `${readIssue || 'Unknown product.'} Check the roll and confirm the selected size.`) : match;
+  if (rollMessage.textContent !== message) rollMessage.textContent = message;
+  rollMessage.className = rollBlocked() && !reading ? 'warn' : 'muted';
+}
+
+function clearDetection() {
+  generation++;
+  reading = false;
+  tag = null;
+  detected = undefined;
+  readIssue = confirmed = '';
+  rollMessage.textContent = '';
+}
+
+function applyDetected() {
+  if (!supportsDetection() || !detected || currentHead() !== 192 || printing || reading) return;
+  presetSel.value = `${currentHead()}:${detected.id}`;
+  presetSel.dispatchEvent(new Event('change'));
+}
+useDetectedRoll.onclick = applyDetected;
+confirmRoll.onclick = () => {
+  if (reading || printing || mismatch() || !validSize(true)) return;
+  confirmed = stockKey();
+  syncPrintActions();
+};
+
+/** @param {'detect'|'lookup'|'preflight'} action */
+async function checkRoll(action) {
+  if (!supportsDetection() || reading || (printing && action !== 'preflight')) return false;
+  const token = ++generation, before = stockKey(), device = Printer.device;
+  reading = true;
+  if (action !== 'preflight') confirmed = '';
+  syncPrintActions();
+  try {
+    if (action === 'lookup') {
+      if (!tag) return false;
+      const product = await lookupBarcode(tag.barcode);
+      if (token !== generation) return false;
+      detected = identifyRoll(tag, product);
+      readIssue = detected ? '' : 'No matching preset.';
+    } else {
+      const reply = await Printer.tx(26, [1], 27, 5500);
+      if (token !== generation || !Printer.connected || device !== Printer.device) return false;
+      const next = parseRollTag(reply.data);
+      if (next?.barcode !== tag?.barcode || next?.type !== tag?.type) confirmed = '';
+      if (next) {
+        const same = next.barcode === tag?.barcode && next.type === tag.type;
+        detected = identifyRoll(next) ?? (same ? detected : undefined);
+        readIssue = '';
+      } else {
+        readIssue = 'No roll tag found.';
+      }
+      tag = next;
+    }
+  } catch {
+    if (token !== generation) return false;
+    // A transient failure must not erase evidence of a mismatch.
+    readIssue = action === 'lookup' ? 'No verified match from NIIMBOT.' : 'Could not read the tag. Try Detect roll again.';
+  } finally {
+    if (token === generation) {
+      reading = false;
+      syncPrintActions();
+    }
+  }
+  if (token !== generation || !Printer.connected || device !== Printer.device) return false;
+  if (action !== 'preflight' && detected && !readIssue && sizeWarn.hidden && before === stockKey() &&
+      (matchesRoll(detected, stock(), labelDef()) || (!S.elements.length && !S.border && !pattern && !saved))) {
+    if (stock().label !== detected.id) applyDetected();
+  }
+  return before === stockKey() && !rollBlocked();
+}
+detectRoll.onclick = () => checkRoll('detect');
+lookupDetectedRoll.onclick = () => checkRoll('lookup');
 
 // Preserve a filled layout across size changes, including a single mirrored face.
 const frame = () => labelDef()?.panels && !mirrored() ? { x: 0, y: 0, w: dims().W, h: dims().H } : areas()[0];
@@ -1474,7 +1586,7 @@ Printer.onDisconnected = onDisconnected;
 function onDisconnected(printer) {
   if (printer === sim) sim = null;
   else if (printer !== Printer) return;   // a preview's throwaway printer
-  if (printer === Printer) { loadCalibration(); updatePrintRaster(); }
+  if (printer === Printer) { clearDetection(); loadCalibration(); updatePrintRaster(); }
   showConnection('Disconnected');
 }
 
@@ -1491,6 +1603,7 @@ async function toggleConnection(virtual) {
     if (virtual) sim = await newVirtualPrinter();
     else {
       await Printer.connect();
+      clearDetection();
       loadCalibration();
       updatePrintRaster();
     }
@@ -1502,6 +1615,7 @@ async function toggleConnection(virtual) {
     connecting = false;
     syncPrintActions();
   }
+  if (!virtual && supportsDetection()) await checkRoll('detect');
 }
 const connectVirtual = () => toggleConnection(true);
 virtualBtn.onclick = connectVirtual;
@@ -1554,11 +1668,13 @@ testPattern.onclick = () => {
 
 /** @param {boolean} preview */
 function canSend(preview) {
+  if (!preview && rollBlocked()) return false;
   if (pattern && !sizeWarn.hidden) return false;
   if (pattern && !preview && (pattern.stock.h > printerFor(currentHead()).maxStock || raster.clipped || raster.offFace)) return false;
   return !printing && offsetError.hidden && !qrPrintError && (preview || (!connecting && (sim || Printer).connected));
 }
 function syncPrintActions() {
+  syncDetection();
   testPattern.disabled = printing;
   copiesInput.disabled = printing || !!pattern;
   printBtn.disabled = !canSend(false);
@@ -1596,6 +1712,14 @@ async function send(preview) {
     progress.textContent = 'Preparing…';
     if (printer === Printer) {
       const { bitmap, options } = prepareJob(copies);
+      if (supportsDetection()) {
+        progress.textContent = 'Checking roll…';
+        if (!await checkRoll('preflight')) {
+          progress.textContent = 'Check the roll under Label.';
+          return;
+        }
+        progress.textContent = 'Preparing…';
+      }
       await Printer.printBitmap(bitmap, options, onProgress);
       progress.textContent = `Printed ${copies} label${copies > 1 ? 's' : ''} ✓`;
     } else {
