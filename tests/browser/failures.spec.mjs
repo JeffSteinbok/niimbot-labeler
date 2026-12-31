@@ -21,6 +21,7 @@ for (const [fault, message] of [
     await expect(page.locator('#preview')).toBeHidden();
     await expect(page.locator('#printBtn')).toBeEnabled();
     await expect(page.locator('#previewBtn')).toBeEnabled();
+    await expect(page.locator('#connectBtn')).toBeDisabled();
 
     if (fault === 'Disconnect mid-print') {
       await expect(page.locator('#simBar')).toBeHidden();
@@ -31,6 +32,38 @@ for (const [fault, message] of [
     }
   });
 }
+
+test.describe('with a simulated Bluetooth chooser', () => {
+  test.use({ mockChooser: true });
+
+  test('connection changes cannot interrupt a send and recover on success and failure', async ({ page }) => {
+    const connect = page.locator('#connectBtn'), virtual = page.locator('#virtualBtn');
+    await printVirtual(page);
+    await expect(page.locator('#progress')).toContainText('Sending');
+    await expect(connect).toBeDisabled();
+    await expect(virtual).toBeDisabled();
+    await page.locator('header a[href="help.html"]').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('header .gh')).toBeFocused();
+    // Bypass the browser's disabled-button behaviour to exercise the handlers too.
+    await connect.dispatchEvent('click');
+    await virtual.dispatchEvent('click');
+    await expectPrint(page);
+    await expect(page.locator('#jobInfo')).toContainText('D101 · v2 protocol');
+    expect(await page.evaluate(() => bits.every((bit, i) => bit === lastResult.dots[i]))).toBe(true);
+    await page.locator('#closePreview').click();
+    await expect(page.locator('#status')).toHaveText('Connected: Virtual D101');
+    await expect(connect).toBeEnabled();
+    await expect(virtual).toBeEnabled();
+
+    await page.getByLabel('Simulate').selectOption({ label: 'No paper' });
+    await printVirtual(page);
+    await expect(page.locator('#status')).toHaveText(/code 2\b/);
+    await expect(connect).toBeEnabled();
+    await expect(virtual).toBeEnabled();
+    expect(await page.evaluate(() => navigator.bluetooth.requests)).toBe(0);
+  });
+});
 
 test('a slow print keeps its original stock, profile and full PNG', async ({ page }) => {
   await page.getByLabel('Simulate').selectOption({ label: 'Slow replies' });

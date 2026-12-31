@@ -1304,10 +1304,16 @@ async function connectReal() {
     else setStatus(messageOf(e), 'err');
   }
 }
-virtualBtn.onclick = () => sim ? sim.disconnect() : connectVirtual();
-connectBtn.onclick = () => Printer.connected ? Printer.disconnect() : connectReal();
-
 let printing = false;
+virtualBtn.onclick = () => {
+  if (printing) return;
+  return sim ? sim.disconnect() : connectVirtual();
+};
+connectBtn.onclick = () => {
+  if (printing || !navigator.bluetooth) return;
+  return Printer.connected ? Printer.disconnect() : connectReal();
+};
+
 const copiesInput = control('copies', HTMLInputElement), copiesWarn = control('copiesWarn', HTMLElement);
 copiesInput.oninput = () => { copiesWarn.hidden = validCopies(copiesInput.valueAsNumber); };
 function syncPrintActions() {
@@ -1317,6 +1323,7 @@ function syncPrintActions() {
 function setPrinting(active) {
   printing = active;
   syncPrintActions();
+  connectBtn.disabled = active || !navigator.bluetooth;
   for (const field of [virtualBtn, modelSel, presetSel, lengthInput, heightInput,
     copiesInput, control('useRoll', HTMLButtonElement), control('protocol', HTMLSelectElement),
     control('orient', HTMLSelectElement), control('density', HTMLSelectElement)]) field.disabled = active;
