@@ -343,6 +343,70 @@ test('a QR needs room for its margin even after moves, scaling and overprinting'
   expect(window.bits.every((bit, i) => bit === window.bits[i - i % 592 + (i % 592 + 296) % 592])).toBe(true);
 });
 
+test('new text uses clear ink space without moving or rewriting saved elements', () => {
+  window.loadDesign(window.STARTERS.find(t => t.name === 'Pantry jar'));
+  const original = window.snapshot('Original');
+  const before = window.bits.slice();
+  click('[data-add=text]');
+  const added = window.S.elements.at(-1);
+  expect(window.snapshot('Original').elements.slice(0, 2)).toEqual(original.elements);
+  expect(added.w).toBeGreaterThanOrEqual(40);
+  for (let y = added.y; y < added.y + added.h; y++) {
+    expect(before.slice(y * 320 + added.x, y * 320 + added.x + added.w).some(Boolean)).toBe(false);
+  }
+  const placed = window.snapshot('Placed');
+  click('#undoText');
+  expect(window.snapshot('Original')).toEqual(original);
+  expect(window.bits).toEqual(before);
+  click('[data-add=text]');
+  expect(window.snapshot('Placed')).toEqual(placed);
+  input('#prop-x', 120); // Intentional overlap is allowed, including when reloading a design.
+  const layered = window.snapshot('Layered');
+  window.loadDesign(layered);
+  expect(window.snapshot('Layered')).toEqual(layered);
+  expect($('#undoText').hidden).toBe(true);
+});
+
+test('text placement protects QR margins and uses the other circle when needed', () => {
+  preset('96:round-14x28');
+  click('[data-add=qr]');
+  const qr = window.S.elements[0];
+  click('[data-add=text]');
+  expect(window.S.elements[1].x).toBeGreaterThan(112);
+  expect($('#qrError').hidden).toBe(true);
+  expect(window.clippedElements()).toEqual([]);
+  click('#undoText');
+  expect(window.S.sel).toBe(qr.id);
+});
+
+test('text on mirrored flags avoids the occupied portion of either face', () => {
+  preset('192:cable-12.5x109');
+  click('[data-add=line]');
+  input('#prop-x', 308);
+  input('#prop-w', 180);
+  click('[data-add=text]');
+  const added = window.S.elements[1];
+  expect(added.x).toBeGreaterThanOrEqual(192);
+  expect(added.x + added.w).toBeLessThanOrEqual(284);
+  expect(window.bits.every((v, i) => v === window.bits[i - i % 592 + (i + 296) % 592])).toBe(true);
+});
+
+test('a narrow free row fits a smaller text box and a full label waits for confirmation', () => {
+  window.loadDesign({ ...empty, elements: [line(0, 0, 320, 70)] });
+  click('[data-add=text]');
+  expect(window.S.elements[1]).toMatchObject({ y: 72, h: 16 });
+  click('#undoText');
+  window.loadDesign({ ...empty, elements: [line(0, 0, 320, 96)] });
+  click('[data-add=text]');
+  expect($('#textFull').open).toBe(true);
+  expect(window.S.elements).toHaveLength(1);
+  click('#layerText');
+  expect($('#textFull').open).toBe(false);
+  expect(window.S.elements).toHaveLength(2);
+  click('#undoText');
+  expect(window.S.elements).toHaveLength(1);
+});
+
 test('text formatting, wrapping, ordering and deletion apply only to the selection', () => {
   click('[data-add=text]');
   input('[data-k=font]', window.FONTS[1][0]);

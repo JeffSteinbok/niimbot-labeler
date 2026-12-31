@@ -4,14 +4,24 @@ import { test as base, expect } from '@playwright/test';
 export { expect };
 
 export const test = base.extend({
-  page: async ({ page, baseURL }, use) => {
+  mockChooser: [false, { option: true }],
+  page: async ({ page, baseURL, mockChooser }, use) => {
     // Keep each fresh browser context offline outside the selected app directory.
     await page.context().route('**/*', route => {
       const request = route.request();
       return request.method() === 'GET' && request.url().startsWith(baseURL)
         ? route.continue() : route.abort();
     });
-    await page.addInitScript(() => Object.defineProperty(navigator, 'bluetooth', { value: undefined }));
+    await page.addInitScript(mock => {
+      const bluetooth = mock ? {
+        requests: 0,
+        async requestDevice() {
+          this.requests++;
+          throw new DOMException('Chooser cancelled', 'NotFoundError');
+        },
+      } : undefined;
+      Object.defineProperty(navigator, 'bluetooth', { value: bluetooth });
+    }, mockChooser);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await use(page);
@@ -29,7 +39,7 @@ export async function connectVirtual(page, model = 'D101') {
   await expect(page.locator('#status')).toHaveText('Connected: Virtual ' + model);
   await expect(page.locator('#simBar')).toBeVisible();
   await expect(page.locator('#virtualBtn')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#connectBtn')).toBeDisabled();
+  await expect(page.locator('#connectBtn')).toBeEnabled({ enabled: await page.evaluate(() => !!navigator.bluetooth) });
 }
 
 export async function printVirtual(page) {

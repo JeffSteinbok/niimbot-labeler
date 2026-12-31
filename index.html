@@ -61,6 +61,12 @@
   .simbar select { width: auto; }
   dialog { width: min(900px, 94vw); border: 1px solid var(--line); border-radius: 10px; padding: 18px; color: var(--ink); }
   dialog::backdrop { background: rgba(0,0,0,.4); }
+  #textFull { max-width: 24rem; }
+  #textFull h2 { font-size: 16px; text-transform: none; letter-spacing: normal; color: var(--ink); }
+  #textFull p { font-size: 14px; line-height: 1.5; }
+  #textFull form { display: flex; justify-content: end; flex-wrap: wrap; gap: 8px; }
+  #textFull button { min-height: 36px; }
+  #undoText { float: right; padding: 4px 8px; color: var(--accent); }
   .preview-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   #previewTitle { flex: 1 1 18rem; margin: 0; font-size: .875rem; letter-spacing: normal; text-transform: none; color: var(--ink); }
   .preview-header button { font-size: .875rem; white-space: normal; min-height: 36px; }
@@ -282,7 +288,7 @@
     <section class="center">
       <div class="toolbar">
         <div class="insert-actions" role="group" aria-label="Add to label">
-          <button data-add="text">+ Text</button>
+          <button id="addText" data-add="text">+ Text</button>
           <button data-add="image">+ Image</button>
           <button data-add="qr">+ QR code</button>
           <button data-add="line">+ Line</button>
@@ -301,6 +307,7 @@
     </section>
 
     <aside class="right">
+      <button id="undoText" hidden>Undo add</button>
       <h2 id="propertiesTitle" tabindex="-1">Properties</h2>
       <div id="props"></div>
     </aside>
@@ -325,6 +332,14 @@
   Not affiliated with or endorsed by NIIMBOT. NIIMBOT is a trademark of its owner.
 </footer>
 <input type="file" id="fileIn" accept="image/*" hidden>
+<dialog id="textFull" aria-labelledby="fullTitle" aria-describedby="fullHint">
+  <h2 id="fullTitle">No clear space for text</h2>
+  <p id="fullHint">Move or resize an item and try again, or add text on top and drag it into place.</p>
+  <form method="dialog">
+    <button autofocus>Cancel</button>
+    <button type="button" id="layerText" class="primary">Add on top</button>
+  </form>
+</dialog>
 <dialog id="preview" aria-labelledby="previewTitle">
   <div class="preview-header"><h2 id="previewTitle">Virtual print: no label was printed</h2><button id="pngBtn">Download PNG</button><button id="closePreview">Close</button></div>
   <p class="muted">Rebuilt from the packets that would go to the printer. No label is used.</p>
