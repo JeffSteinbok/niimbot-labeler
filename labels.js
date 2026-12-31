@@ -1,0 +1,60 @@
+// ============================================================================
+//  Printers and label stock. Edit this file to add labels you own.
+// ============================================================================
+//  head      printable width in dots (8 per mm)
+//  maxStock  widest roll the printer takes, mm
+//  protocol  default protocol for the printer
+const PRINTERS = [
+  { head: 192, name: 'D101', headMm: 24, maxStock: 25, protocol: 'v2' },
+  { head: 96, name: 'D11 / D110', headMm: 12, maxStock: 15, protocol: 'v1' },
+];
+
+//  id     saved in templates, so don't rename one once used
+//  h      label width across the print head, mm (the first number in "12 x 40")
+//  len    printable length along the feed, mm (the second number; excludes any tail)
+//  shape  'rect' (default), 'round' or 'cable'
+//  media  'gap' (default) or 'transparent'
+//  circles  round only: diameter d and centres along the length, mm
+//  tail     cable only: unprinted wrap strip after the flags, mm
+//  panels   cable only: the two flag faces [x, y, width, height], mm
+//  note     extra name shown in the picker
+//
+//  Labels are listed under every printer whose maxStock is at least h, in this order.
+const LABELS = [
+  { id: '12x40', len: 40, h: 12, note: 'standard roll' },
+  { id: 'cable-12.5x109', len: 74, h: 12.5, shape: 'cable', note: 'cable flag',
+    tail: { len: 35, h: 7 }, panels: [[1.5, 0.7, 34.4, 11.2], [38.2, 0.7, 34.4, 11.2]] },
+
+  { id: '12x22', len: 22, h: 12 },
+  { id: '12x30', len: 30, h: 12 },
+  { id: '13x70', len: 70, h: 13 },
+  { id: '14x22', len: 22, h: 14 },
+  { id: '14x30', len: 30, h: 14 },
+  { id: '14x40', len: 40, h: 14 },
+  { id: '14x50', len: 50, h: 14 },
+  { id: '14x60', len: 60, h: 14 },
+  { id: '14x70', len: 70, h: 14 },
+  { id: '15x26', len: 26, h: 15 },
+  { id: '15x30', len: 30, h: 15 },
+  { id: '15x50', len: 50, h: 15 },
+  { id: 'round-14x28', len: 28, h: 14, shape: 'round', circles: { d: 13, at: [7, 21] }, note: 'two 13 mm circles' },
+
+  { id: '20x30', len: 30, h: 20 },
+  { id: '20x40', len: 40, h: 20 },
+  { id: '20x45', len: 45, h: 20 },
+  { id: 'round-20', len: 20, h: 20, shape: 'round', circles: { d: 20, at: [10] }, note: '20 mm circle' },
+
+  // 25 mm stock is 1 mm wider than the D101 prints: 0.5 mm at each edge stays blank
+  { id: '25x25', len: 25, h: 25 },
+  { id: '25x30', len: 30, h: 25 },
+  { id: '25x40', len: 40, h: 25 },
+  { id: '25x50', len: 50, h: 25 },
+  { id: '25x60', len: 60, h: 25 },
+
+  { id: 'clear-14x25', len: 25, h: 14, media: 'transparent' },
+  { id: 'clear-14x30', len: 30, h: 14, media: 'transparent' },
+  { id: 'clear-14x40', len: 40, h: 14, media: 'transparent' },
+  { id: 'clear-14x50', len: 50, h: 14, media: 'transparent' },
+  { id: 'clear-14x60', len: 60, h: 14, media: 'transparent' },
+  { id: 'clear-20x40', len: 40, h: 20, media: 'transparent' },
+];
