@@ -35,10 +35,14 @@ export async function chooseStarter(page, name) {
 }
 
 export async function connectVirtual(page, model = 'D101') {
+  const summary = page.getByText('Troubleshooting', { exact: true });
+  const wasOpen = await summary.evaluate(el => el.parentElement.open);
+  if (!wasOpen) await summary.click();
   await page.getByRole('button', { name: 'Virtual printer', exact: true }).click();
   await expect(page.locator('#status')).toHaveText('Connected: Virtual ' + model);
   await expect(page.locator('#simBar')).toBeVisible();
   await expect(page.locator('#virtualBtn')).toHaveAttribute('aria-pressed', 'true');
+  if (!wasOpen) await summary.click();
   await expect(page.locator('#connectBtn')).toBeEnabled({ enabled: await page.evaluate(() => !!navigator.bluetooth) });
 }
 

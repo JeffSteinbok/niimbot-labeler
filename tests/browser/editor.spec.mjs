@@ -137,6 +137,41 @@ test('preview an edited QR code without connecting and download its label as PNG
 test.describe('with a simulated Bluetooth chooser', () => {
   test.use({ mockChooser: true });
 
+  test('Troubleshooting switches between a paired printer and the simulator by keyboard', async ({ page }) => {
+    await page.goto('./');
+    await page.evaluate(async () => {
+      const { virtualDevice } = await import('./virtual-printer.js');
+      navigator.bluetooth.requestDevice = async () => virtualDevice('Test device');
+    });
+    const connect = page.locator('header #connectBtn'), status = page.locator('#status');
+    const summary = page.getByText('Troubleshooting', { exact: true });
+    const virtual = page.locator('#virtualBtn'), banner = page.locator('#simBar');
+    await expect(virtual).toBeHidden();
+    await connect.click();
+    await expect(status).toHaveText('Connected: Test device');
+    await summary.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(virtual).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(status).toHaveText('Connected: Virtual D101');
+    await expect(connect).toHaveText('Connect printer');
+    await expect(virtual).toHaveText('Disconnect virtual');
+    await summary.press('Space');
+    await expect(virtual).toBeHidden();
+    await expect(banner).toContainText('nothing is printed on paper');
+    await expect(banner).toBeVisible();
+    await expect(page.locator('#printBtn')).toHaveText('Print (virtual)');
+    await connect.click();
+    await expect(status).toHaveText('Connected: Test device');
+    await expect(banner).toBeHidden();
+    await expect(virtual).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#printBtn')).toHaveText('Print');
+    await connect.click();
+    await expect(status).toHaveText('Disconnected');
+    await expect(page.locator('#printBtn')).toBeDisabled();
+    await expect(page.locator('#previewBtn')).toBeEnabled();
+  });
+
   test('only an explicit connection enables Print, while Print Preview works offline', async ({ page }) => {
     await page.goto('./');
     const print = page.getByRole('button', { name: 'Print', exact: true });
@@ -156,6 +191,7 @@ test.describe('with a simulated Bluetooth chooser', () => {
 
     await connectVirtual(page);
     await expect(page.locator('#printBtn')).toBeEnabled();
+    await page.getByText('Troubleshooting', { exact: true }).click();
     await page.locator('#virtualBtn').click();
     await expect(print).toBeDisabled();
     await page.locator('#connectBtn').click();

@@ -19,7 +19,7 @@ For consistently off-centre prints, use **Printer → Print Calibration** to adj
 | NIIMBOT D101 | 24 mm wide | Tested on real hardware by Jeff Steinbok with 12 × 40 mm and 12.5 × 74+35 mm cable labels |
 | NIIMBOT D11 | 12 mm wide | Supported, untested on hardware |
 | NIIMBOT D110 | 12 mm wide | Supported, untested on hardware |
-| Virtual printer | Acts as either of the above | Built in, for trying the app without a printer |
+| Virtual printer | Simulates the selected model | Choose **Printer → Troubleshooting → Virtual printer** to test printing on screen |
 
 ## Links
 
