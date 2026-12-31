@@ -72,6 +72,24 @@ test('D11 / D110 selects the classic protocol and prints two copies', async ({ p
 });
 
 for (const orientation of ['cw', 'ccw']) {
+  test('Big & bold prints a three-dot rounded border inside a blank margin, ' + orientation, async ({ page }) => {
+    await chooseStarter(page, 'Big & bold');
+    if (orientation === 'ccw') await page.locator('#model').selectOption('96');
+    await page.getByText('Troubleshooting', { exact: true }).click();
+    await page.locator('#orient').selectOption(orientation);
+    await connectVirtual(page, orientation === 'cw' ? 'D101' : 'D11 / D110');
+    await printVirtual(page);
+    await expectPrint(page);
+    const rows = await printedRows(page, 240, 96);
+    expect(ink(rows, 0, 0, 240, 96)).toBe(ink(rows, 8, 8, 224, 80));
+    for (const y of [8, 87]) {
+      expect(rows[y].slice(8, 232)).toMatch(/^0{5}1+0{5}$/);
+    }
+    expect(rows[48].slice(0, 13)).toBe('0000000011100');
+    expect(rows[48].slice(-13)).toBe('0011100000000');
+    expect(ink(rows, 13, 13, 214, 70)).toBeGreaterThan(0);
+  });
+
   test('Cable flag preview mirrors the packet image, ' + orientation, async ({ page }) => {
     await chooseStarter(page, 'Cable flag');
     await expect(page.getByLabel('Same on both faces')).toBeChecked();

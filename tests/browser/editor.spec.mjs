@@ -61,7 +61,7 @@ test('edit, autosave, reload, restore a named template and remove it', async ({ 
   await page.locator('#props textarea').fill('TEST LABEL');
   await page.getByRole('button', { name: 'Duplicate' }).click();
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('#props [data-k=y]')).toHaveValue('9');
+  await expect(page.locator('#props [data-k=y]')).toHaveValue('16');
   await page.keyboard.press('Delete');
   await page.getByPlaceholder('Name this design').fill('Test template');
   await page.locator('#saveTpl').click();

@@ -91,20 +91,44 @@ const dims = () => {
   return { W: Math.round(S.len * DPMM), H, head, full, top: Math.floor((full - H) / 2) };
 };
 
-// Boxes (printable-area dots) that content belongs in: flag faces, circles, or the whole label.
-function areas() {
-  const { W, H, top } = dims(), def = labelDef();
+// All geometry here is relative to the printable bitmap. Cable panels already
+// include their margins. Keep the physical limits separate for manual QR moves.
+const BORDER = 3;
+/** @param {ReturnType<typeof dims>} size @param {Label | null} def @param {number} [margin] */
+function regions({ W, H, top, full }, def, margin = DPMM) {
   /** @param {number} x @param {number} y @param {number} w @param {number} h */
   const box = (x, y, w, h) => {
     const x0 = Math.max(0, Math.round(x)), y0 = Math.max(0, Math.round(y - top));
-    return { x: x0, y: y0, w: Math.min(W, Math.round(x + w)) - x0, h: Math.min(H, Math.round(y - top + h)) - y0 };
+    return { x: x0, y: y0, w: Math.min(W, Math.round(x + w)) - x0, h: Math.min(H, Math.round(y - top + h)) - y0, r: 8 };
   };
   if (def && def.panels) return def.panels.map(([x, y, w, h]) => box(x * DPMM, y * DPMM, w * DPMM, h * DPMM));
   if (def && def.circles) {
-    const s = def.circles.d * DPMM * Math.SQRT1_2;
-    return def.circles.at.map(cx => box(cx * DPMM - s / 2, (S.h * DPMM - s) / 2, s, s));
+    const radius = def.circles.d * DPMM / 2;
+    const r = margin ? Math.min(radius - margin, H / 2) : radius;
+    return def.circles.at.map(cx => ({ x: cx * DPMM - r, y: full / 2 - top - r, w: 2 * r, h: 2 * r, r }));
   }
-  return [{ x: 0, y: 0, w: W, h: H }];
+  const m = Math.min(margin, Math.floor(Math.min(W, H) / 4));
+  return [{ x: m, y: m, w: W - 2 * m, h: H - 2 * m, r: 8 }];
+}
+
+// Inscribe a box inside the rounded corners (a square for circles), leaving
+// the entire stroke clear even for solid images or inverted text.
+function areas(safe = true) {
+  const size = dims(), def = labelDef(), border = safe && S.border ? BORDER : 0;
+  return regions(size, def, safe ? DPMM : 0).map(({ x, y, w, h, r }) => {
+    let pad = border + Math.ceil((r - border) * (1 - Math.SQRT1_2));
+    // Keep the original inscribed square and head limits for saved QR codes.
+    if (!safe) pad = def?.circles ? r - Math.round(r * Math.SQRT1_2) : 0;
+    const y0 = Math.max(0, y + pad);
+    return { x: x + pad, y: y0, w: w - 2 * pad, h: Math.min(size.H, y + h - pad) - y0 };
+  });
+}
+
+/** @param {Box} el */
+function nearestArea(el) {
+  /** @param {Box} a */
+  const gap = a => Math.abs(a.x + a.w / 2 - el.x - el.w / 2);
+  return areas().reduce((best, a) => gap(a) < gap(best) ? a : best);
 }
 
 // Cable labels can copy one face onto the other, so text is only typed once.
@@ -160,6 +184,14 @@ const LH = 1.12;
 const lineY = (height, size, count, index) => height / 2 + (index + .5 - count / 2) * size * LH + size * .04;
 /** @param {TextElement} el */
 function layoutText(el) {
+  // Fit inside the intersection without moving or rewriting the saved box.
+  // Manual sizing, and boxes moved entirely outside the guides, stay free.
+  if (el.auto) {
+    const a = nearestArea(el);
+    const x = Math.max(a.x, el.x), y = Math.max(a.y, el.y);
+    const w = Math.min(a.x + a.w, el.x + el.w) - x, h = Math.min(a.y + a.h, el.y + el.h) - y;
+    if (w > 0 && h > 0) el = { ...el, x, y, w, h };
+  }
   const text = resolveTokens(el.text || '');
   dctx.textBaseline = 'middle';
   dctx.textAlign = el.align;
@@ -181,15 +213,16 @@ function layoutText(el) {
     });
     return { ok, lines, xs };
   };
-  if (!el.auto) { dctx.font = fontStr(el, el.size); return { size: el.size, lines: wrapLines(dctx, text, el.w), ax }; }
+  if (!el.auto) { dctx.font = fontStr(el, el.size); return { box: el, size: el.size, lines: wrapLines(dctx, text, el.w), ax }; }
   let lo = 4, hi = Math.max(6, Math.floor(el.h / LH) + 2);
   while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (fits(m).ok) lo = m; else hi = m - 1; }
   const { lines, xs, ok } = fits(lo);
-  return { size: lo, lines, ax, xs: ok ? xs : undefined };
+  return { box: el, size: lo, lines, ax, xs: ok ? xs : undefined };
 }
 /** @param {Context} ctx @param {TextElement} el @param {boolean} [clip] */
 function drawText(ctx, el, clip = true) {
-  const { size, lines, ax, xs } = layoutText(el);
+  const { size, lines, ax, xs, box } = layoutText(el);
+  el = box;
   if (el.invert) { ctx.fillStyle = '#000'; ctx.fillRect(el.x, el.y, el.w, el.h); }
   ctx.fillStyle = el.invert ? '#fff' : '#000';
   ctx.font = fontStr(el, size);
@@ -231,7 +264,7 @@ function intactQR({ q, n, ms, x, y }) {
   x += raster.dx;
   y += raster.dy;
   const margin = 4 * ms, end = n * ms + margin;
-  if (!areas().some(a => x - margin >= a.x && y - margin >= a.y &&
+  if (!areas(false).some(a => x - margin >= a.x && y - margin >= a.y &&
       x + end <= a.x + a.w && y + end <= a.y + a.h)) return false;
   const { W } = dims();
   for (let dy = -margin; dy < end; dy++) for (let dx = -margin; dx < end; dx++) {
@@ -347,16 +380,39 @@ function render() {
   save();
 }
 
+// Rasterize the outer and inner curves at dot centres. Thresholding an
+// antialiased canvas stroke can add asymmetric dots outside a circle.
 /** @param {Context} ctx */
 function drawBorder(ctx) {
-  const { W, H } = dims(), def = labelDef();
-  ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
-  if (def && def.panels) for (const a of areas()) ctx.strokeRect(a.x + 1.5, a.y + 1.5, a.w - 3, a.h - 3);
-  else if (def && def.circles) {
-    const { top, full } = dims(), r = Math.min(def.circles.d * DPMM, H) / 2 - 2;
-    for (const cx of def.circles.at) { ctx.beginPath(); ctx.arc(cx * DPMM, full / 2 - top, r, 0, 2 * Math.PI); ctx.stroke(); }
+  ctx.fillStyle = '#000';
+  for (const { x, y, w, h, r } of regions(dims(), labelDef())) {
+    for (let row = 0; row < h; row++) {
+      const dy = Math.max(0, r - row - .5, r - (h - row - .5));
+      /** @param {number} radius */
+      const edge = radius => Math.round(r - Math.sqrt(radius * radius - dy * dy));
+      const outer = edge(r);
+      if (dy >= r - BORDER) {
+        ctx.fillRect(x + outer, y + row, w - 2 * outer, 1);
+      } else {
+        const inner = edge(r - BORDER);
+        ctx.fillRect(x + outer, y + row, inner - outer, 1);
+        ctx.fillRect(x + w - inner, y + row, inner - outer, 1);
+      }
+    }
   }
-  else ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+}
+
+/** @param {Context} ctx @param {ReturnType<typeof dims>} size @param {Label | null} def @param {number} zoom */
+function drawGuides(ctx, size, def, zoom) {
+  ctx.save();
+  ctx.scale(zoom, zoom);
+  ctx.translate(0, size.top);
+  ctx.strokeStyle = '#2f5bea'; ctx.lineWidth = 1 / zoom;
+  ctx.setLineDash([4 / zoom, 3 / zoom]);
+  for (const { x, y, w, h, r } of regions(size, def)) {
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 const stage = control('stage', HTMLElement);
@@ -417,8 +473,8 @@ function drawPreview() {
   vctx.restore();
   stroke(body, '#777');
 
+  drawGuides(vctx, dims(), def, scale);
   if (def && def.panels) {
-    for (const [x, y, pw, ph] of def.panels) stroke(rr(x * DPMM * scale, y * DPMM * scale, pw * DPMM * scale, ph * DPMM * scale, 8), 'rgba(47,91,234,.35)', [3, 3]);
     const fold = new Path2D(); fold.moveTo(w / 2, 0); fold.lineTo(w / 2, h);
     vctx.setLineDash([6, 4]); vctx.strokeStyle = '#c23b22'; vctx.lineWidth = 2; vctx.stroke(fold);
   }
@@ -714,12 +770,8 @@ function buildProps(restoreFocus) {
   };
   const fill = document.getElementById('fillBtn');
   if (fill) fill.onclick = () => {
-    // fill the flag face or circle the element is in
-    /** @param {Box} a */
-    const gap = a => Math.abs(a.x + a.w / 2 - el.x - el.w / 2);
-    const a = areas().reduce((best, c) => gap(c) < gap(best) ? c : best);
-    if (el.type === 'qr') { const s = Math.min(a.w, a.h) - 4; Object.assign(el, { x: a.x + 2, y: a.y + 2, w: s, h: s }); }
-    else Object.assign(el, { x: a.x + 2, y: a.y + 2, w: a.w - 4, h: a.h - 4 });
+    Object.assign(el, nearestArea(el));
+    if (el.type === 'qr') el.w = el.h = Math.min(el.w, el.h);
     syncGeomInputs(el); render();
   };
   control('frontBtn', HTMLButtonElement).onclick = () => {
@@ -753,19 +805,19 @@ function freeTextBox() {
   // Prefer the usual height, then smaller readable rows. Count consecutive
   // blank dots per column and keep the widest run with two dots of clearance.
   const mirror = mirrored(), faces = mirror ? areas().slice(0, 1) : areas();
-  for (const h of [48, 32, 24, 16]) {
+  for (const h of [48, 32, 24, 16, Math.min(12, faces[0].h)]) {
     /** @type {Box | undefined} */
     let best;
     for (const a of faces) {
-      const clear = new Uint16Array(a.w);
-      for (let y = a.y + 2; y < a.y + a.h - 2; y++) {
+      const clear = new Uint16Array(a.w + 4);
+      for (let y = a.y - 2; y < a.y + a.h + 2; y++) {
         let run = 0;
-        for (let x = 2; x < a.w - 2; x++) {
-          const i = y * W + a.x + x;
+        for (let x = 0; x < clear.length; x++) {
+          const i = y * W + a.x + x - 2;
           clear[x] = occupied[i] || (mirror && occupied[i + W / 2]) ? 0 : clear[x] + 1;
           run = clear[x] >= h + 4 ? run + 1 : 0;
           const w = run - 4;
-          if (w >= 40 && (!best || w > best.w)) best = { x: a.x + x - w - 1, y: y - h - 1, w, h };
+          if (w >= 40 && (!best || w > best.w)) best = { x: a.x + x - w - 3, y: y - h - 1, w, h };
         }
       }
     }
@@ -773,8 +825,8 @@ function freeTextBox() {
       // Leave a word space beside neighbouring ink when the new box can spare it.
       const inset = Math.min(8, Math.floor((best.w - 40) / 2));
       const area = faces.find(a => best.x >= a.x && best.x < a.x + a.w);
-      if (area && best.x > area.x + 4) { best.x += inset; best.w -= inset; }
-      if (area && best.x + best.w < area.x + area.w - 4) best.w -= inset;
+      if (area && best.x > area.x) { best.x += inset; best.w -= inset; }
+      if (area && best.x + best.w < area.x + area.w) best.w -= inset;
       return best;
     }
   }
@@ -801,7 +853,7 @@ undoText.onclick = () => {
 control('layerText', HTMLButtonElement).onclick = () => {
   textFull.close();
   const a = areas()[0];
-  placeText({ x: a.x + 4, y: a.y + 4, w: a.w - 8, h: Math.min(a.h - 8, 48) });
+  placeText({ ...a, h: Math.min(a.h, 48) });
 };
 
 /** @param {(src:string)=>void} cb */
@@ -828,16 +880,16 @@ function pickImage(cb) {
 document.querySelectorAll('[data-add]').forEach(b => {
   if (!(b instanceof HTMLButtonElement)) return;
   b.onclick = () => {
-    const a = areas()[0], side = Math.min(a.w, a.h) - 4;
+    const a = areas()[0], side = Math.min(a.w, a.h);
     const t = b.dataset.add;
     if (t === 'text') {
       const box = freeTextBox();
       if (box) placeText(box);
       else textFull.showModal();
     }
-    if (t === 'line') add({ id: uid++, type: 'line', x: a.x + Math.round(a.w * 0.7), y: a.y + 6, w: 2, h: a.h - 12 });
-    if (t === 'qr') add({ id: uid++, type: 'qr', x: a.x + 2, y: a.y + 2, w: side, h: side, text: 'https://example.com', ecc: 'M' });
-    if (t === 'image') pickImage(src => add({ id: uid++, type: 'image', x: a.x + 2, y: a.y + 2, w: Math.min(a.w - 4, a.h * 1.5), h: a.h - 4, src, threshold: 128, dither: false, invert: false }));
+    if (t === 'line') add({ id: uid++, type: 'line', ...a, x: a.x + Math.round(a.w * 0.7), w: 2 });
+    if (t === 'qr') add({ id: uid++, type: 'qr', x: a.x, y: a.y, w: side, h: side, text: 'https://example.com', ecc: 'M' });
+    if (t === 'image') pickImage(src => add({ id: uid++, type: 'image', ...a, w: Math.min(a.w, a.h * 1.5), src, threshold: 128, dither: false, invert: false }));
   };
 });
 
@@ -851,10 +903,16 @@ control('iconBtn', HTMLButtonElement).onclick = e => {
 document.addEventListener('click', () => iconMenu.hidden = true);
 iconMenu.addEventListener('click', e => {
   const ic = e.target instanceof HTMLElement && e.target.dataset.icon; if (!ic) return;
-  const a = areas()[0], side = Math.min(a.w, a.h) - 4;
-  add(newText({ text: ic + '︎', font: SYMBOL_FONT, bold: false, x: a.x + 2, y: a.y + 2, w: side, h: side }));
+  const a = areas()[0], side = Math.min(a.w, a.h);
+  add(newText({ text: ic + '︎', font: SYMBOL_FONT, bold: false, x: a.x, y: a.y, w: side, h: side }));
 });
-control('dupBtn', HTMLButtonElement).onclick = () => { const s = sel(); if (s) add({ ...s, id: uid++, x: s.x + 8, y: s.y + 4 }); };
+control('dupBtn', HTMLButtonElement).onclick = () => {
+  const s = sel(); if (!s) return;
+  const a = nearestArea(s);
+  const x = Math.max(a.x, Math.min(s.x + 8, a.x + a.w - s.w));
+  const y = Math.max(a.y, Math.min(s.y + 4, a.y + a.h - s.h));
+  add({ ...s, id: uid++, x, y });
+};
 control('delBtn', HTMLButtonElement).onclick = removeSel;
 control('clearBtn', HTMLButtonElement).onclick = () => { S.elements = []; S.sel = null; buildProps(); render(); };
 
@@ -1017,8 +1075,8 @@ function setupRollLookup() {
   };
 }
 
-// The box a layout is designed in: one face when mirrored, otherwise the whole printable area.
-const frame = () => mirrored() ? areas()[0] : { x: 0, y: 0, w: dims().W, h: dims().H };
+// Preserve a filled layout across size changes, including a single mirrored face.
+const frame = () => labelDef()?.panels && !mirrored() ? { x: 0, y: 0, w: dims().W, h: dims().H } : areas()[0];
 /** @param {number} len @param {number} h @param {boolean} fromInput @param {string|null} [label] */
 function setSize(len, h, fromInput, label = matchLabel(len, h)) {
   const wasMirrored = mirrored();
@@ -1033,7 +1091,7 @@ function setSize(len, h, fromInput, label = matchLabel(len, h)) {
       const near = el[p] - before[p], far = before[p] + before[s] - el[p] - el[s];
       if (far > 4 || (el.type === 'line' && el[s] < el[other])) continue;
       if (near <= 12) el[p] = after[p] + near;
-      el[s] = Math.max(8, after[p] + after[s] - el[p] - far);
+      el[s] = Math.max(Math.min(8, after[s]), after[p] + after[s] - el[p] - far);
     }
     if (el.type === 'qr') el.w = el.h = Math.min(el.w, el.h);
     if (mirrored() && !wasMirrored) {   // move everything onto the first face
@@ -1051,13 +1109,13 @@ function setSize(len, h, fromInput, label = matchLabel(len, h)) {
 /** @type {Template[]} */
 const STARTERS = [
   { name: 'Pantry jar', len: 40, h: 12, border: false, elements: [
-    { type: 'text', x: 4, y: 2, w: 312, h: 62, text: 'Flour', bold: true },
-    { type: 'text', x: 4, y: 66, w: 312, h: 26, text: '{date}', bold: false } ] },
+    { type: 'text', x: 11, y: 11, w: 298, h: 51, text: 'Flour', bold: true },
+    { type: 'text', x: 11, y: 64, w: 298, h: 21, text: '{date}', bold: false } ] },
   { name: 'Big & bold', len: 30, h: 12, border: true, elements: [
-    { type: 'text', x: 8, y: 6, w: 224, h: 84, text: 'Label', bold: true } ] },
+    { type: 'text', x: 13, y: 13, w: 214, h: 70, text: 'Label', bold: true } ] },
   { name: 'QR + caption', len: 40, h: 12, border: false, elements: [
-    { type: 'qr', x: 2, y: 2, w: 92, h: 92, text: 'https://example.com', ecc: 'M' },
-    { type: 'text', x: 102, y: 8, w: 212, h: 80, text: 'Scan me', bold: true, align: 'left' } ] },
+    { type: 'qr', x: 11, y: 11, w: 74, h: 74, text: 'https://example.com', ecc: 'M' },
+    { type: 'text', x: 102, y: 11, w: 207, h: 74, text: 'Scan me', bold: true, align: 'left' } ] },
   { name: 'Cable flag', label: 'cable-12.5x109', len: 74, h: 12.5, border: false, mirror: true, elements: [
     { type: 'text', x: 14, y: 8, w: 268, h: 84, text: 'ROOM NAME', auto: false, size: 32, bold: false } ] },
   { name: 'Name + phone', label: '12x40', len: 40, h: 12, border: false, elements: [
@@ -1068,7 +1126,7 @@ const STARTERS = [
     { type: 'text', x: 103, y: 12, w: 103, h: 38, text: 'X100 ABC', auto: false, size: 22, bold: false, align: 'left' },
     { type: 'text', x: 8, y: 50, w: 196, h: 36, text: 'SN: EXAMPLE', auto: false, size: 23, bold: false, align: 'left' },
     { type: 'line', x: 207, y: 8, w: 2, h: 80 },
-    { type: 'text', x: 212, y: 10, w: 107, h: 76, text: 'Type: XX00\nMFG: MM/YYYY\n000V~00Hz\n0.0 kW 00 A', auto: false, size: 14, bold: false, align: 'left' } ] },
+    { type: 'text', x: 212, y: 10, w: 100, h: 76, text: 'Type: XX00\nMFG: MM/YYYY\n000V~00Hz\n0.0 kW 00 A', auto: false, size: 13, bold: false, align: 'left' } ] },
 ];
 /** @returns {Template[]} */
 const userTpls = () => JSON.parse(localStorage.getItem('labeler.templates') || '[]');
@@ -1239,9 +1297,9 @@ function drawResult(canvas, r, k, cssPerDot, marks) {
   /** @param {number} x @param {number} y @param {number} bw @param {number} bh @param {string} color */
   const dashed = (x, y, bw, bh, color) => { g.setLineDash([4, 3]); g.strokeStyle = color; g.strokeRect(x, y, bw, bh); };
   dashed(.5, top + .5, W - 1, H - 1, '#1f8a4c');
-  for (const [x, y, pw, ph] of def?.panels || []) dashed(x * DPMM, y * DPMM, pw * DPMM, ph * DPMM, '#2f5bea');
+  drawGuides(g, r, def, 1);
   if (def?.circles) for (const cx of def.circles.at) {
-    g.strokeStyle = '#2f5bea'; g.beginPath(); g.arc(cx * DPMM, full / 2, def.circles.d * DPMM / 2, 0, 2 * Math.PI); g.stroke();
+    g.setLineDash([]); g.strokeStyle = '#777'; g.beginPath(); g.arc(cx * DPMM, full / 2, def.circles.d * DPMM / 2, 0, 2 * Math.PI); g.stroke();
   }
   if (tail) {
     g.setLineDash([]); g.fillStyle = '#999'; g.font = '14px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
