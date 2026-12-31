@@ -1,14 +1,16 @@
 # NIIMBOT Labeler
 
-A label designer that runs in your browser and prints to NIIMBOT label printers over Bluetooth, including the D11, D101 and D110, which [NIIMBOT's own desktop app for Windows and macOS](https://www.niimbot.com/us/downloadCenter) does not list as supported (checked December 2026).
-
 [![CI](https://github.com/JeffSteinbok/niimbot-labeler/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JeffSteinbok/niimbot-labeler/actions/workflows/ci.yml)
 [![GitHub Pages](https://github.com/JeffSteinbok/niimbot-labeler/actions/workflows/pages.yml/badge.svg?branch=main)](https://jeffsteinbok.github.io/niimbot-labeler/)
 [![Open the labeler](https://img.shields.io/badge/Open%20the-labeler-2f5bea)](https://jeffsteinbok.github.io/niimbot-labeler/)
 
+A label designer that runs in your browser and prints to NIIMBOT label printers over Bluetooth, including the D11, D101 and D110, which [NIIMBOT's own desktop app for Windows and macOS](https://www.niimbot.com/us/downloadCenter) does not list as supported.
+
+[![Open NIIMBOT Labeler to design and print labels in your browser](assets/social-preview.png)](https://jeffsteinbok.github.io/niimbot-labeler/)
+
 ## Start it
 
-Open **https://jeffsteinbok.github.io/niimbot-labeler/**, or run it locally by double-clicking `start.command` on a Mac.
+Open [NIIMBOT Labeler](https://jeffsteinbok.github.io/niimbot-labeler/).
 
 The D101 checks its roll when you connect and before printing. Use **Refresh roll** in the **Connected** badge after a swap. A mismatch pauses printing until you load the matching roll or choose **Use this roll** and review the layout. The standard 12 × 40 mm and cable (12.5 × 74 mm + 35 mm tail) rolls work offline. Online product lookup is optional.
 
