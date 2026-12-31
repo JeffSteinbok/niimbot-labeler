@@ -141,6 +141,37 @@ test('a lost run stays blank and the next slow job starts clean', async () => {
   expect(p.virtual.job.printed).toBe(2);
 });
 
+test('a failed notification subscription never exposes a usable printer', async () => {
+  const device = virtualDevice('Test');
+  const p = new PrinterConnection();
+  const server = await finish(device.gatt.connect());
+  const service = await server.getPrimaryService();
+  const characteristic = await service.getCharacteristic();
+  device.gatt.disconnect();
+  vi.spyOn(characteristic, 'startNotifications').mockImplementationOnce(async () => {
+    expect(p.connected).toBe(false);
+    throw Error('Cannot receive replies');
+  });
+  await expect(finish(p.connect(device.bluetooth))).rejects.toThrow('Cannot receive replies');
+  expect(device.gatt.connected).toBe(false);
+  expect(p.connected).toBe(false);
+  await finish(p.connect(device.bluetooth));
+  expect(p.connected).toBe(true);
+  p.disconnect();
+});
+
+test('reconnecting to the same device receives each reply once', async () => {
+  const device = virtualDevice('Reconnect');
+  const p = new PrinterConnection();
+  await finish(p.connect(device.bluetooth));
+  p.disconnect();
+  await finish(p.connect(device.bluetooth));
+  const receive = vi.spyOn(p, 'onData');
+  await finish(p.tx(0x21, [1], 0x31));
+  expect(receive).toHaveBeenCalledTimes(1);
+  p.disconnect();
+});
+
 test('the virtual receiver diagnoses invalid framing, geometry and dot counts', async () => {
   const device = virtualDevice('Test');
   const p = new PrinterConnection();

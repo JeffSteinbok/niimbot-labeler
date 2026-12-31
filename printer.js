@@ -47,21 +47,36 @@ export class PrinterConnection {
 
   async connect(bluetooth = navigator.bluetooth) {
     if (!bluetooth) throw new Error('Web Bluetooth is unavailable.');
-    this.device = await bluetooth.requestDevice({
+    const device = await bluetooth.requestDevice({
       filters: [{ services: [SERVICE] }, { namePrefix: 'D1' }, { namePrefix: 'B' }],
       optionalServices: [SERVICE],
     });
-    this.device.addEventListener('gattserverdisconnected', () => { this.char = null; this.onDisconnected?.(this); });
-    const server = await this.device.gatt.connect();
-    const svc = await server.getPrimaryService(SERVICE);
-    this.char = await svc.getCharacteristic(CHAR);
-    const characteristic = this.char;
-    characteristic.addEventListener('characteristicvaluechanged', () => {
+    // A GATT link alone is not ready to print until it can receive replies.
+    let characteristic;
+    try {
+      const server = await device.gatt.connect();
+      const svc = await server.getPrimaryService(SERVICE);
+      characteristic = await svc.getCharacteristic(CHAR);
+      await characteristic.startNotifications();
+      if (!device.gatt.connected) throw new Error('GATT Server is disconnected.');
+    } catch (error) {
+      device.gatt.disconnect();
+      throw error;
+    }
+    this.device = device;
+    this.char = characteristic;
+    const receive = () => {
       const value = characteristic.value;
       if (value) this.onData(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
-    });
-    await this.char.startNotifications();
-    return this.device.name || 'Printer';
+    };
+    characteristic.addEventListener('characteristicvaluechanged', receive);
+    device.addEventListener('gattserverdisconnected', () => {
+      characteristic.removeEventListener('characteristicvaluechanged', receive);
+      if (this.device !== device) return;
+      this.char = null;
+      this.onDisconnected?.(this);
+    }, { once: true });
+    return device.name || 'Printer';
   }
 
   disconnect() { if (this.device && this.device.gatt.connected) this.device.gatt.disconnect(); }
