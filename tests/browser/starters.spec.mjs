@@ -35,16 +35,16 @@ test('Appliance info prints two columns, a solid divider and all four detail lin
   const rows = await printedRows(page, 320, 96);
 
   // Brand and model above the lower field on the left, four separate lines on the right.
-  expect(ink(rows, 8, 10, 93, 40), 'brand').toBeGreaterThan(0);
+  expect(ink(rows, 13, 10, 89, 40), 'brand').toBeGreaterThan(0);
   expect(ink(rows, 103, 12, 103, 38), 'model').toBeGreaterThan(0);
-  expect(ink(rows, 8, 50, 196, 36), 'lower field').toBeGreaterThan(0);
+  expect(ink(rows, 13, 50, 191, 36), 'lower field').toBeGreaterThan(0);
   for (let i = 0; i < 4; i++) {
-    expect(ink(rows, 212, 16 + i * 16, 107, 16), 'detail line ' + (i + 1)).toBeGreaterThan(0);
+    expect(ink(rows, 212, 18 + i * 15, 100, 15), 'detail line ' + (i + 1)).toBeGreaterThan(0);
   }
-  expect(ink(rows, 207, 8, 2, 80), 'continuous divider').toBe(160);
-  expect(ink(rows, 206, 0, 4, 96), 'clear margins around the divider').toBe(160);
-  // No clipping warnings (expectPrint), and no ink lost against a label edge.
-  expect(ink(rows, 0, 0, 320, 96)).toBe(ink(rows, 1, 1, 318, 94));
+  expect(ink(rows, 207, 13, 2, 70), 'continuous divider').toBe(140);
+  expect(ink(rows, 206, 0, 4, 96), 'clear margins around the divider').toBe(140);
+  // Leave the eight-dot margin, three-dot optional border and one clear dot.
+  expect(ink(rows, 0, 0, 320, 96)).toBe(ink(rows, 12, 12, 296, 72));
 });
 
 test('Name + phone prints two lines in three copies on the D101', async ({ page }) => {

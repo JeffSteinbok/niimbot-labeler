@@ -1059,10 +1059,10 @@ const STARTERS = [
     { type: 'text', x: 4, y: 10, w: 312, h: 50, text: 'YOUR NAME', auto: false, size: 42, bold: false },
     { type: 'text', x: 4, y: 60, w: 312, h: 32, text: 'YOUR PHONE', auto: false, size: 27, bold: false } ] },
   { name: 'Appliance info', label: '12x40', len: 40, h: 12, border: false, elements: [
-    { type: 'text', x: 8, y: 10, w: 93, h: 40, text: 'Brand', font: FONTS[5][0], auto: false, size: 28, align: 'left' },
+    { type: 'text', x: 13, y: 10, w: 89, h: 40, text: 'Brand', font: FONTS[5][0], auto: false, size: 27, align: 'left' },
     { type: 'text', x: 103, y: 12, w: 103, h: 38, text: 'X100 ABC', auto: false, size: 22, bold: false, align: 'left' },
-    { type: 'text', x: 8, y: 50, w: 196, h: 36, text: 'SN: EXAMPLE', auto: false, size: 23, bold: false, align: 'left' },
-    { type: 'line', x: 207, y: 8, w: 2, h: 80 },
+    { type: 'text', x: 13, y: 50, w: 191, h: 36, text: 'SN: EXAMPLE', auto: false, size: 23, bold: false, align: 'left' },
+    { type: 'line', x: 207, y: 13, w: 2, h: 70 },
     { type: 'text', x: 212, y: 10, w: 100, h: 76, text: 'Type: XX00\nMFG: MM/YYYY\n000V~00Hz\n0.0 kW 00 A', auto: false, size: 13, bold: false, align: 'left' } ] },
 ];
 /** @returns {Template[]} */
