@@ -145,10 +145,74 @@ test('round stock inscribes a square QR code and warns about ink outside the cir
   input('[data-k=x]', 140);
   click('#fillBtn');
   expect(window.S.elements[0]).toMatchObject({ x: 133, y: 21, w: 70, h: 70 });
+  expect($('#qrError').hidden).toBe(true);
   input('[data-k=x]', 0);
   input('[data-k=y]', 0);
+  await expect(window.previewPrint()).rejects.toThrow(/four-module margin/);
+  click('#fillBtn');
+  click('[data-add=line]');
+  input('[data-k=x]', 0);
   const result = await window.previewPrint();
   expect(result.warnings.join(' ')).toContain('outside the circles');
+});
+
+test('an invalid QR blocks the whole job before connection, packet writes or template download', async () => {
+  const connect = vi.spyOn(window.Printer, 'connect').mockRejectedValue(Error('unexpected connection'));
+  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  click('[data-add=qr]');
+  input('[data-k=ecc]', 'H');
+  input('[data-k=text]', 'A'.repeat(1500));
+  expect(window.bits.some(Boolean)).toBe(false);
+  await window.send(false);
+  expect(connect).not.toHaveBeenCalled();
+  await window.connectVirtual();
+  const print = vi.spyOn(window.sim, 'printBitmap');
+  for (const [payload, error] of [
+    ['A'.repeat(1500), /1024/],
+    ['界'.repeat(500), /Cannot encode/], // under the character limit, over H's UTF-8 capacity
+    ['A'.repeat(500), /dots per side/],
+    ['\ud800', /incomplete Unicode/],
+    ['', /Enter a link/],
+  ]) {
+    input('[data-k=text]', payload);
+    expect($('#qrError').textContent).toMatch(error);
+    expect($('#printBtn').disabled).toBe(true);
+    expect($('#previewBtn').disabled).toBe(true);
+    expect(() => window.printBitmap()).toThrow(error);
+    await window.send(false);
+    await window.send(true);
+    click('#exportTpl');
+    await vi.waitFor(() => expect($('#templateStatus').textContent).toMatch(error));
+  }
+  click('[data-add=line]'); // selecting another element must not clear the error
+  await expect(window.previewPrint()).rejects.toThrow(/Enter a link/);
+  expect(print).not.toHaveBeenCalled();
+  expect(download).not.toHaveBeenCalled();
+  expect($('#preview').open).toBe(false);
+  click('#clearBtn');
+  expect($('#qrError').hidden).toBe(true);
+  expect($('#printBtn').disabled).toBe(false);
+});
+
+test('a QR needs room for its margin even after moves, scaling and overprinting', () => {
+  const qr = { type: 'qr', x: 0, y: 0, w: 29, h: 29, text: 'A', ecc: 'M' };
+  for (const elements of [
+    [{ ...qr, w: 28, h: 28 }], [{ ...qr, x: -1 }], [{ ...qr, y: 68 }],
+    [line(3, 4), qr], [qr, line(25, 4)], [qr, line(5, 5)],
+  ]) {
+    window.loadDesign({ ...empty, elements });
+    expect(() => window.printBitmap()).toThrow(/QR code/);
+  }
+  window.loadDesign({ ...empty, elements: [qr, line(29, 4)] });
+  expect($('#qrError').hidden).toBe(true);
+  click('#border');
+  expect($('#qrError').textContent).toMatch(/four-module margin/);
+  click('#clearBtn');
+  preset('192:cable-12.5x109');
+  click('[data-add=qr]');
+  expect($('#previewBtn').disabled).toBe(false);
+  expect(window.bits.some(Boolean)).toBe(true);
+  expect(window.bits.every((bit, i) => bit === window.bits[i - i % 592 + (i % 592 + 296) % 592])).toBe(true);
 });
 
 test('text formatting, wrapping, ordering and deletion apply only to the selection', () => {
