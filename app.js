@@ -512,7 +512,7 @@ function setOffsets(value) {
 
 function loadCalibration() {
   const saved = localStorage.getItem(calibrationKey(currentHead(), stock()));
-  const initial = currentHead() === 192 && stock().label === '12x40' ? { xMm: .5, yMm: -.25 } : zero;
+  const initial = currentHead() === 192 && stock().label === '12x40' ? { xMm: .375, yMm: -.25 } : zero;
   try { setOffsets(saved === null ? initial : parseCalibration(JSON.parse(saved))); }
   catch { setOffsets(zero); }
 }
