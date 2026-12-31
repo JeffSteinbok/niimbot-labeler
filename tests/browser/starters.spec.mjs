@@ -1,4 +1,4 @@
-import { test, expect, chooseStarter, connectVirtual, printVirtual, expectPrint, downloadPrint } from './labeler.mjs';
+import { test, expect, chooseStarter, connectVirtual, printVirtual, expectPrint, downloadPrint, resetCalibration } from './labeler.mjs';
 
 // The download is the virtual printer's packet raster without preview decorations.
 // Decode in Chromium so the tests need neither app globals nor a PNG dependency.
@@ -28,6 +28,7 @@ function ink(rows, x, y, width, height) {
 
 test('Appliance info prints two columns, a solid divider and all four detail lines', async ({ page }) => {
   await chooseStarter(page, 'Appliance info');
+  await resetCalibration(page);
   await expect(page.locator('#labelPreset')).toHaveValue('192:12x40');
   await connectVirtual(page);
   await printVirtual(page);
@@ -49,6 +50,7 @@ test('Appliance info prints two columns, a solid divider and all four detail lin
 
 test('Name + phone prints two lines in three copies on the D101', async ({ page }) => {
   await chooseStarter(page, 'Name + phone');
+  await resetCalibration(page);
   await expect(page.locator('#border')).not.toBeChecked();
   await connectVirtual(page);
   await page.locator('#copies').fill('3');
@@ -80,6 +82,7 @@ for (const orientation of ['cw', 'ccw']) {
   test('Big & bold prints a three-dot rounded border inside a blank margin, ' + orientation, async ({ page }) => {
     await chooseStarter(page, 'Big & bold');
     if (orientation === 'ccw') await page.locator('#model').selectOption('96');
+    else await resetCalibration(page);
     await page.getByText('Troubleshooting', { exact: true }).click();
     await page.locator('#orient').selectOption(orientation);
     await connectVirtual(page, orientation === 'cw' ? 'D101' : 'D11 / D110');

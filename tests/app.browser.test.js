@@ -30,6 +30,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   localStorage.clear();
+  // Raw placement and packet comparisons use an explicitly unshifted profile.
+  localStorage.setItem(calibrationKey(192), JSON.stringify({ xMm: 0, yMm: 0 }));
   window.selectPrinter(192);
   change('#orient', 'cw');
   window.loadDesign(empty);
@@ -45,6 +47,40 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test('factory offsets fit every stock, printer and orientation without altering legacy settings', async () => {
+  localStorage.clear();
+  const legacy = 'labeler.calibration.192.12x40.12x40';
+  localStorage.setItem(legacy, '{"xMm":5,"yMm":-5}');
+  await window.connectVirtual();
+  click('#testPattern');
+  for (const { head, maxStock } of PRINTERS) {
+    change('#model', head);
+    const dx = head === 192 ? 3 : 0, dy = head === 192 ? -2 : 0;
+    for (const stock of [...LABELS.filter(l => l.h <= maxStock), { len: 10, h: 4 }, { len: 200, h: maxStock }]) {
+      if (stock.id) preset(head + ':' + stock.id);
+      else {
+        preset('custom');
+        input('#labelLen', stock.len);
+        input('#labelH', stock.h);
+      }
+      for (const orientation of ['cw', 'ccw']) {
+        change('#orient', orientation);
+        expect($('#printBtn').disabled, stock.id).toBe(false);
+        const { rows, width } = window.printBitmap();
+        const result = window.inspectJob({ raster: rows, cols: width, errors: [], ended: true });
+        expect(result.warnings.filter(w => !w.includes('wider than the print head'))).toEqual([]);
+        expect(result.calibration).toEqual({ xMm: dx / 8, yMm: dy / 8 });
+        const { W, top, dots } = result;
+        expect(window.bits.every((bit, i) => !bit || dots[i + (top + dy) * W + dx]), stock.id).toBe(true);
+        expect(dots.reduce((n, bit) => n + bit, 0)).toBe(window.bits.reduce((n, bit) => n + bit, 0));
+      }
+    }
+    expect(localStorage.getItem(calibrationKey(head))).toBeNull();
+  }
+  click('#resetCalibration');
+  expect(localStorage.getItem(legacy)).toBe('{"xMm":5,"yMm":-5}');
+});
+
 test('every test pattern reaches the exact safe outline on every face, with no stray or solid ink', () => {
   click('#testPattern');
   const custom = [{ len: 10, h: 4 }, { len: 200, h: 30 }, { len: 10.125, h: 4.125 }];
@@ -57,7 +93,7 @@ test('every test pattern reaches the exact safe outline on every face, with no s
         input('#labelH', stock.h);
       }
       const W = stock.len * 8, H = Math.min(stock.h * 8, head), name = head + ':' + (stock.id ?? stock.len);
-      const faces = stock.panels ? [[12, (H - 88) / 2, 272, 88, 8], [308, (H - 88) / 2, 272, 88, 8]]
+      const faces = stock.panels ? [[16, (H - 80) / 2, 264, 80, 8], [312, (H - 80) / 2, 264, 80, 8]]
         : stock.circles ? stock.circles.at.map(cx => {
           const r = stock.circles.d * 4 - 8;
           return [cx * 8 - r, H / 2 - r, 2 * r, 2 * r, r];
@@ -357,7 +393,7 @@ test.each(['192:round-20', '96:round-14x28'])('%s prints only the three-dot ring
   })).toBe(true);
 });
 
-test.each(['cw', 'ccw'])('cable borders use the original inset faces with a blank fold and tail, %s', async orientation => {
+test.each(['cw', 'ccw'])('cable borders keep a half-millimetre inset on each face with a blank fold and tail, %s', async orientation => {
   preset('192:cable-12.5x109');
   change('#orient', orientation);
   click('#border');
@@ -365,10 +401,10 @@ test.each(['cw', 'ccw'])('cable borders use the original inset faces with a blan
   expect(W).toBe(592);
   expect(warnings).toEqual([]);
   expect(dots.every((b, i) => b === dots[i - i % W + (i + 296) % W])).toBe(true);
-  expect(dots[6 * W + 12]).toBe(0);
-  expect(dots[6 * W + 20]).toBe(1);
-  expect([...dots.slice(50 * W + 11, 50 * W + 16)]).toEqual([0, 1, 1, 1, 0]);
-  expect(dots.every((b, i) => !b || (i % 296 >= 12 && i % 296 < 284))).toBe(true);
+  expect(dots[10 * W + 16]).toBe(0);
+  expect(dots[10 * W + 24]).toBe(1);
+  expect([...dots.slice(50 * W + 15, 50 * W + 20)]).toEqual([0, 1, 1, 1, 0]);
+  expect(dots.every((b, i) => !b || (i % 296 >= 16 && i % 296 < 280 && i >= W * 10 && i < W * 90))).toBe(true);
 });
 
 test('auto-fit respects a toggled border without rewriting the saved box or restricting manual placement', () => {
@@ -467,26 +503,29 @@ test('even a one-dot loss of a QR quiet zone blocks both actions, including mirr
   expect(print).not.toHaveBeenCalled();
 });
 
-test('calibration follows model, stock and custom dimensions and ignores corrupt local entries', async () => {
+test('calibration follows the model across all stocks and custom dimensions and ignores corrupt local entries', async () => {
   const offsets = () => [$('#offsetX').valueAsNumber, $('#offsetY').valueAsNumber];
   input('#offsetX', 0.125);
   preset('96:12x40');
   expect(offsets()).toEqual([0, 0]);
   input('#offsetY', -1);
   preset('custom');
-  expect(offsets()).toEqual([0, 0]);
+  expect(offsets()).toEqual([0, -1]);
   input('#labelLen', 41.5);
   input('#offsetY', 2);
   input('#labelH', 11.5);
-  expect(offsets()).toEqual([0, 0]);
-  input('#labelH', 12);
+  expect(offsets()).toEqual([0, 2]);
+  preset('96:12x40');
   expect(offsets()).toEqual([0, 2]);
   click('#resetCalibration');
-  preset('96:12x40');
-  expect(offsets()).toEqual([0, -1]);
   change('#model', 192);
   expect(offsets()).toEqual([0.125, 0]);
-  const key = calibrationKey(192, empty), previous = localStorage.getItem(key);
+  preset('192:cable-12.5x109');
+  expect(offsets()).toEqual([0.125, 0]);
+  preset('96:12x40');
+  expect(offsets()).toEqual([0, 0]);
+  change('#model', 192);
+  const key = calibrationKey(192), previous = localStorage.getItem(key);
   for (const invalid of ['', '0.1', '-5.125', '6']) {
     input('#offsetY', invalid);
     expect($('#offsetError').hidden).toBe(false);
@@ -498,7 +537,7 @@ test('calibration follows model, stock and custom dimensions and ignores corrupt
   }
   for (const bad of ['{', '{"xMm":1,"yMm":null}', '{"xMm":0,"yMm":2,"extra":1}']) {
     localStorage.setItem(key, bad);
-    window.loadDesign(empty);
+    change('#model', 192);
     expect(offsets()).toEqual([0, 0]);
     expect($('#previewBtn').disabled).toBe(false);
   }

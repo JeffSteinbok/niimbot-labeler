@@ -15,7 +15,7 @@ Web Bluetooth only exists in a secure context, so printing needs the page to com
 | `index.html`, `app.js` | Markup and styles, editor, design canvas, preview and print controls |
 | `help.html` | Usage instructions, linked from the app header. Update it when a feature changes |
 | `labels.js` | Printer and label catalog |
-| `calibration.js` | Offset validation, printer and stock keys, dot translation and face checks |
+| `calibration.js` | Offset validation, printer and profile keys, dot translation and face checks |
 | `test-pattern.js` | Crosshairs, millimetre ticks and orientation arrows for each safe area |
 | `printer.js`, `virtual-printer.js` | Bluetooth transport, packet encoding and a simulated printer |
 | `template-file.js` | Versioned JSON import, validation and export |
@@ -41,7 +41,9 @@ Test Pattern uses temporary stock settings and draws a one-dot border and marks 
 
 Only the label's width is sent, in whole bytes and centred, not the whole head. Rows are packed one bit per dot, identical neighbouring rows share a packet (`84` for blank, `85` otherwise), and writes are paced 10 ms apart because they are unacknowledged and faster sending can lose rows.
 
-Calibration uses a separate local storage key for each printer profile (head width), stock ID and pair of dimensions. The editor omits zero calibration from version 1 JSON. Otherwise it adds a top-level `"calibration": {"xMm": 0.125, "yMm": -0.25}` alongside `design`. Both values must be numbers from −5 to 5 in whole dots (8 dots/mm). Extra fields are rejected. Import requires explicit consent to replace the current profile’s offsets for the imported stock. Older files keep local calibration.
+Calibration applies across stocks. Offline and virtual printing use `labeler.calibration.profile.<head>` in local storage. An identified Bluetooth printer inherits that profile until a change is saved using its opaque Web Bluetooth ID in a separate local storage key. Leave legacy stock keys untouched. Keep identifiers out of templates, logs and print data.
+
+The editor omits zero calibration from version 1 JSON. Otherwise it adds a top-level `"calibration": {"xMm": 0.125, "yMm": -0.25}` alongside `design`. Both values must be numbers from −5 to 5 in whole dots (8 dots/mm). Extra fields are rejected. Import requires explicit consent to replace the current printer or profile’s offsets. Older files keep local calibration.
 
 The app has no handshake, model detection or battery query: the model and protocol are the ones picked in the page.
 

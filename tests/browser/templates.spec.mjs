@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { test } from './labeler.mjs';
+import { test, resetCalibration } from './labeler.mjs';
 
 // Runs in the CI browser's disposable context, never in a user's profile.
 test('templates round trip through the editor and rejected files leave it unchanged', async ({ page }) => {
   await page.goto('./');
+  await resetCalibration(page);
   const status = page.locator('#templateStatus');
   const exportFile = async () => {
     const [download] = await Promise.all([

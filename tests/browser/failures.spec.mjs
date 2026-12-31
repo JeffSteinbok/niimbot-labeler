@@ -1,4 +1,4 @@
-import { test, expect, chooseStarter, connectVirtual, printVirtual, expectPrint, downloadPrint } from './labeler.mjs';
+import { test, expect, chooseStarter, connectVirtual, printVirtual, expectPrint, downloadPrint, expectDefaultD101Print } from './labeler.mjs';
 
 test.beforeEach(async ({ page }) => {
   await chooseStarter(page, 'Name + phone');
@@ -50,7 +50,7 @@ test.describe('with a simulated Bluetooth chooser', () => {
     await virtual.dispatchEvent('click');
     await expectPrint(page);
     await expect(page.locator('#jobInfo')).toContainText('D101 · v2 protocol');
-    expect(await page.evaluate(() => bits.every((bit, i) => bit === lastResult.dots[i]))).toBe(true);
+    await expectDefaultD101Print(page);
     await page.locator('#closePreview').click();
     await expect(page.locator('#status')).toHaveText('Connected: Virtual D101');
     await expect(connect).toBeEnabled();
@@ -81,7 +81,7 @@ test('a slow print keeps its original stock, profile and full PNG', async ({ pag
   await expect(page.locator('#jobInfo')).toContainText('D101 · v2 protocol');
   const png = await downloadPrint(page);
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([320, 96]);
-  expect(await page.evaluate(() => bits.every((bit, i) => bit === lastResult.dots[i]))).toBe(true);
+  await expectDefaultD101Print(page);
   await page.locator('#closePreview').click();
   await expect(page.locator('#labelPreset')).toBeEnabled();
 });

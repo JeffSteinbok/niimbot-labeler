@@ -1,4 +1,4 @@
-import { test, expect, chooseStarter, connectVirtual, downloadPrint, expectPrint } from './labeler.mjs';
+import { test, expect, chooseStarter, connectVirtual, downloadPrint, expectPrint, expectDefaultD101Print } from './labeler.mjs';
 
 test('Help matches the initial line and a single quarter turn', async ({ page }) => {
   await page.goto('./help.html');
@@ -104,7 +104,7 @@ for (const [width, height] of [[320, 568], [1470, 980]]) {
     await expect(page.locator('#prop-size')).toHaveValue('32');
     await page.locator('#previewBtn').click();
     await expect(page.locator('#jobWarnings')).toContainText(`“${long}” is cut off`);
-    expect(await page.evaluate(() => lastResult.dots.every((dot, i) => dot === bits[i]))).toBe(true);
+    await expectDefaultD101Print(page);
     await page.keyboard.press('Escape');
     await expect(page.locator('#status')).toHaveText('Not connected');
     await text.fill('ABC');

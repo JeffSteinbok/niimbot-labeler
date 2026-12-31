@@ -1705,8 +1705,9 @@ picker.onchange = () => {
     const before = state();
     const target = deviceId();
     const checkUnchanged = () => {
-      if (before !== state() || target !== deviceId() || connecting || printing || pattern) {
-        throw Error('The design or printer changed, or a print is running. Try importing again.');
+      if (target !== deviceId() || connecting) throw Error('The selected printer changed. Try importing again.');
+      if (before !== state() || printing || pattern) {
+        throw Error('The design changed or a print is running. Try importing again.');
       }
     };
     const { design, images, calibration } = await readTemplate(file, catalog);
