@@ -92,6 +92,7 @@ test('over-capacity QR prevents preview, print and export until corrected', asyn
   await expect(page.locator('#qrError')).toContainText('1024');
   await expect(page.locator('#previewBtn')).toBeDisabled();
   await expect(page.locator('#printBtn')).toBeDisabled();
+  await page.locator('#menuToggle').click();
   await page.locator('#exportTpl').click();
   await expect(page.locator('#templateStatus')).toContainText('1024');
   await connectVirtual(page);

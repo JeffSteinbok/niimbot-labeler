@@ -669,7 +669,7 @@ view.addEventListener('pointerup', () => {
 view.addEventListener('pointercancel', () => { drag = null; });
 
 document.addEventListener('keydown', e => {
-  if (pattern) return;
+  if (pattern || appMenu.matches(':popover-open')) return;
   const tag = document.activeElement?.tagName || '';
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || document.querySelector('dialog[open]')) return;
   if (addedText && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
@@ -1451,6 +1451,9 @@ const statusEl = control('status', HTMLElement);
 const connectBtn = control('connectBtn', HTMLButtonElement);
 const virtualBtn = control('virtualBtn', HTMLButtonElement);
 const printBtn = control('printBtn', HTMLButtonElement), previewBtn = control('previewBtn', HTMLButtonElement);
+const open = control('importTpl', HTMLButtonElement);
+const download = control('exportTpl', HTMLButtonElement);
+let transferring = false;
 /** @type {VirtualPrinter | null} */
 let sim = null;   // the connected virtual printer, if any
 let connecting = false, printing = false;
@@ -1461,7 +1464,7 @@ function showConnection(idle = 'Not connected') {
     sim.virtual.name = 'Virtual ' + printerFor(currentHead()).name;
     setStatus(`Connected: ${sim.virtual.name}`, 'busy');
   } else if (Printer.connected) setStatus(`Connected: ${Printer.device?.name || 'Printer'}`, 'ok');
-  else setStatus(idle);
+  else setStatus(idle, idle === 'Not connected' ? 'idle' : '');
   connectBtn.textContent = Printer.connected ? 'Disconnect' : 'Connect printer';
   virtualBtn.textContent = sim ? 'Disconnect virtual' : 'Virtual printer';
   virtualBtn.setAttribute('aria-pressed', String(!!sim));
@@ -1559,6 +1562,7 @@ function canSend(preview) {
   return !printing && offsetError.hidden && !qrPrintError && (preview || (!connecting && (sim || Printer).connected));
 }
 function syncPrintActions() {
+  open.disabled = download.disabled = transferring || printing || connecting || !!pattern;
   testPattern.disabled = printing;
   copiesInput.disabled = printing || !!pattern;
   printBtn.disabled = !canSend(false);
@@ -1649,10 +1653,21 @@ document.fonts && document.fonts.ready.then(render);
 
 const catalog = { labels: LABELS, fonts: [...FONTS.map(([font]) => font), SYMBOL_FONT] };
 const name = control('tplName', HTMLInputElement);
+const appMenu = control('appMenu', HTMLElement);
+const menuToggle = control('menuToggle', HTMLButtonElement);
+// Close before opening a file picker or focusing an invalid field.
+appMenu.addEventListener('click', event => {
+  if (event.target instanceof Element && event.target.closest('button:enabled, a')) {
+    appMenu.hidePopover();
+    menuToggle.focus({ preventScroll: true });
+  }
+}, true);
 const picker = control('templateFile', HTMLInputElement);
-const open = control('importTpl', HTMLButtonElement);
-const download = control('exportTpl', HTMLButtonElement);
 const status = control('templateStatus', HTMLElement);
+control('dismissNotice', HTMLButtonElement).onclick = () => {
+  report('');
+  menuToggle.focus({ preventScroll: true });
+};
 
 /** @param {string} message @param {boolean} [error] */
 function report(message, error = false) {
@@ -1661,11 +1676,13 @@ function report(message, error = false) {
 }
 /** @param {()=>Promise<void>} action */
 async function transfer(action) {
-  open.disabled = download.disabled = true;
+  if (open.disabled) return;
+  transferring = true;
+  syncPrintActions();
   report('');
   try { await action(); }
   catch (error) { report(messageOf(error), true); }
-  finally { open.disabled = download.disabled = false; }
+  finally { transferring = false; syncPrintActions(); }
 }
 
 download.onclick = () => transfer(async () => {
@@ -1695,7 +1712,7 @@ async function chooseCalibration(offsets) {
   return dialog.returnValue !== 'import' ? 'cancel' : apply.checked ? 'apply' : 'keep';
 }
 
-open.onclick = () => picker.click();
+open.onclick = () => { if (!open.disabled) picker.click(); };
 picker.onchange = () => {
   const file = picker.files?.[0];
   picker.value = '';
@@ -1728,7 +1745,6 @@ picker.onchange = () => {
     report('Imported the current design. Save it under a new name to keep a separate copy.');
   });
 };
-open.disabled = download.disabled = false;
 
 // check.html and the browser round-trip checks use the original script bindings.
 // Accessors keep values current when a render or a connection replaces them.

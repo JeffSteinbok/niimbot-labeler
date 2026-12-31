@@ -192,7 +192,7 @@
         <hr>
         <a href="#design">Edit a design</a>
         <a href="#types">Label types</a>
-        <a href="#templates">Templates and JSON</a>
+        <a href="#templates">Templates and settings</a>
         <a href="#print">Printing and copies</a>
         <a href="#calibration">Print Calibration</a>
         <a href="#virtual">Virtual printer</a>
@@ -291,15 +291,16 @@
     </section>
 
     <section>
-      <h2 id="templates">Templates and JSON</h2>
+      <h2 id="templates">Templates and settings</h2>
       <p>Under <b>Templates</b>, name your design and press <b>Save</b>. Reusing a name replaces that template. Select a template to load it or use × to delete it. This browser restores your last draft. Clearing site data removes both the draft and saved templates.</p>
+      <p>Open <b>Menu</b> in the top right for file actions and Help. To import or export, finish any print and exit Test Pattern first.</p>
       <dl>
-        <dt>Export JSON</dt>
-        <dd>Open the design, optionally enter a name and download <code>label-template.json</code>. Check the text, QR contents and images before sharing. The file includes any nonzero print offsets. Printer and Bluetooth pairing details stay on your device.</dd>
-        <dt>Import JSON</dt>
+        <dt>Export Settings</dt>
+        <dd>Download the current design as <code>label-template.json</code>. It includes the design name, label size and layout, text, QR contents, images and any nonzero print offsets. Check the file before sharing. Other saved templates, printer details and Bluetooth pairings stay on your device.</dd>
+        <dt>Import Settings</dt>
         <dd>Save your work first. A valid file replaces the autosaved draft. Your saved templates stay intact until you press <b>Save</b>. Use a new name for a separate copy and check the preview because fonts may differ.</dd>
         <dt>Print offsets</dt>
-        <dd>Import keeps your calibration by default. Check <b>Replace calibration</b> only if you want the file’s offsets for every label on the printer or profile shown. Cancel or press Escape to leave both your draft and calibration unchanged.</dd>
+        <dd>When both offsets are zero, the file omits calibration and importing it leaves your offsets unchanged. For files with offsets, check <b>Replace calibration</b> only if you want those offsets for every label on the printer or profile shown. Cancel or press Escape to leave both your draft and calibration unchanged.</dd>
         <dt>File limits</dt>
         <dd>Use a version 1 file from this labeler, up to 2 MiB and 100 elements. Remove or shrink large images before exporting. Invalid files leave your work unchanged.</dd>
       </dl>

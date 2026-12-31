@@ -45,6 +45,11 @@ test('temporary stock, editing lock, undo and reload preserve the design', async
   await expect(page.locator('#props')).toBeHidden();
   await expect(page.locator('#border')).toBeDisabled();
   await expect(page.locator('#templates')).toHaveJSProperty('inert', true);
+  await page.click('#menuToggle');
+  await expect(page.locator('#importTpl')).toBeDisabled();
+  await expect(page.locator('#exportTpl')).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'Help' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.selectOption('#labelPreset', '96:cable-12.5x109');
   await expect(page.locator('#mirror')).toBeDisabled();
   await page.locator('#stage').click();

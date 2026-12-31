@@ -42,9 +42,13 @@ test.describe('with a simulated Bluetooth chooser', () => {
     await expect(page.locator('#progress')).toContainText('Preparing…');
     await expect(connect).toBeDisabled();
     await expect(virtual).toBeDisabled();
-    await page.locator('header a[href="help.html"]').focus();
+    await page.locator('header .gh').focus();
     await page.keyboard.press('Tab');
-    await expect(page.locator('header .gh')).toBeFocused();
+    await expect(page.locator('#menuToggle')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#importTpl')).toBeDisabled();
+    await expect(page.locator('#exportTpl')).toBeDisabled();
+    await page.keyboard.press('Escape');
     // Bypass the browser's disabled-button behaviour to exercise the handlers too.
     await connect.dispatchEvent('click');
     await virtual.dispatchEvent('click');

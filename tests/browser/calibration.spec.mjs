@@ -26,6 +26,7 @@ test.describe('two simulated Bluetooth printers of the same model', () => {
     await page.selectOption('#labelPreset', '192:clear-14x25');
     await expect(x).toHaveValue('0.5');
     const download = page.waitForEvent('download');
+    await page.click('#menuToggle');
     await page.click('#exportTpl');
     const json = await readFile(await (await download).path(), 'utf8');
     expect(JSON.parse(json).calibration).toEqual({ xMm: 0.5, yMm: -0.25 });
@@ -129,6 +130,7 @@ test('JSON calibration is optional and imports only on explicit consent for the 
   await page.fill('#offsetX', '-1');
   await page.fill('#offsetY', '0.375');
   const download = page.waitForEvent('download');
+  await page.click('#menuToggle');
   await page.click('#exportTpl');
   const file = JSON.parse(await readFile(await (await download).path(), 'utf8'));
   expect(Object.keys(file).sort()).toEqual(['calibration', 'design', 'format', 'version']);

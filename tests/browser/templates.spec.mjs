@@ -8,6 +8,7 @@ test('templates round trip through the editor and rejected files leave it unchan
   await resetCalibration(page);
   const status = page.locator('#templateStatus');
   const exportFile = async () => {
+    await page.click('#menuToggle');
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 5000 }),
       page.click('#exportTpl'),
@@ -17,7 +18,10 @@ test('templates round trip through the editor and rejected files leave it unchan
     return file;
   };
   const importFile = async (buffer, success) => {
-    await page.setInputFiles('#templateFile', { name: 'label.json', mimeType: 'application/json', buffer });
+    await page.click('#menuToggle');
+    const chooser = page.waitForEvent('filechooser');
+    await page.click('#importTpl');
+    await (await chooser).setFiles({ name: 'label.json', mimeType: 'application/json', buffer });
     await page.waitForFunction(() => !document.querySelector('#importTpl').disabled);
     assert.ok(await status.textContent());
     assert.equal(await status.getAttribute('class'), success ? 'muted' : 'warn', await status.textContent());
@@ -43,9 +47,12 @@ test('templates round trip through the editor and rejected files leave it unchan
   const cable = await exportFile();
   assert.equal(cable.format, 'niimbot-labeler');
   assert.equal(cable.version, 1);
+  assert.ok(!('calibration' in cable), 'zero offsets are omitted');
   assert.ok(cable.design.elements.every(e => !('id' in e)));
   await page.click('#clearBtn');
   await importFile(Buffer.from(JSON.stringify(cable)), true);
+  assert.equal(await page.inputValue('#offsetX'), '0');
+  assert.equal(await page.inputValue('#offsetY'), '0');
   await page.click('#previewBtn');
   await page.waitForSelector('#preview[open]');
   assert.equal(await page.textContent('#jobWarnings'), 'No problems found.');

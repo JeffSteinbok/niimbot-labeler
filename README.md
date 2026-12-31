@@ -12,6 +12,8 @@ Open **https://jeffsteinbok.github.io/niimbot-labeler/**, or run it locally by d
 
 Under **Printer → Print Calibration**, choose **Test Pattern** to compare margins before adjusting X and Y in 0.125 mm steps. **Print Preview** works without a connection. The D101 starts at X +0.375 mm and Y −0.25 mm. The D11 / D110 starts at zero. Offsets apply to all rolls. Connect a printer to save its own adjustments in this browser.
 
+The top-right **Menu** contains **Import Settings**, **Export Settings** and **Help**. The JSON file carries the current label design and any nonzero print offsets.
+
 ## Tested printers
 
 | Printer | Prints up to | Status |
