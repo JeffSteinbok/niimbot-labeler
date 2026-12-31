@@ -22,11 +22,12 @@
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32">
 <link rel="icon" type="image/png" sizes="150x150" href="assets/js-logo.png">
 <link rel="apple-touch-icon" href="assets/js-logo.png">
+<link rel="stylesheet" href="theme.css">
 <script src="qrcode.js"></script>
 <style>
   :root {
     --bg: #f4f4f1; --panel: #ffffff; --ink: #1c1c1a; --muted: #6d6d68; --line: #e2e2dc;
-    --accent: #2f5bea; --accent-ink: #fff; --danger: #c23b22; --ok: #1f8a4c;
+    --danger: #ad331d; --ok: #19703e; --destructive: #922046;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
     color: var(--ink); background: var(--bg);
   }
@@ -40,9 +41,6 @@
   .gh { display: flex; padding: 4px; border-radius: 6px; color: var(--ink); }
   .gh:hover { background: #f0f0ec; }
   footer .credit { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 500; color: var(--ink); }
-  footer .credit a { color: inherit; text-underline-offset: 2px; }
-  footer .credit a:hover { text-decoration-thickness: 2px; }
-  footer .credit a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   footer { padding: 8px 20px; text-align: center; font-size: 11px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--line); }
   label.check[hidden] { display: none; }
   #labelNote { white-space: pre-line; }
@@ -54,7 +52,9 @@
   header { flex-wrap: wrap; row-gap: 8px; }
   #status { overflow-wrap: anywhere; }
   .workspace { flex: 1; display: flex; flex-direction: column; overflow: auto; }
-  #virtualBtn[aria-pressed=true] { background: var(--ink); color: #fff; }
+  #virtualBtn[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+  #virtualBtn[aria-pressed=true]:enabled:hover { border-color: var(--accent-pressed); color: var(--accent-pressed); }
+  #virtualBtn[aria-pressed=true]:enabled:active { background: #ffdfdc; }
   .simbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 20px; font-size: 13px; background: repeating-linear-gradient(45deg, #ffe9a8 0 14px, #fff4cf 14px 28px); border-bottom: 1px solid var(--line); }
   .simbar[hidden] { display: none; }
   .simbar label { margin: 0 0 0 auto; }
@@ -66,7 +66,7 @@
   #textFull p { font-size: 14px; line-height: 1.5; }
   #textFull form { display: flex; justify-content: end; flex-wrap: wrap; gap: 8px; }
   #textFull button { min-height: 36px; }
-  #undoText { float: right; padding: 4px 8px; color: var(--accent); }
+  #undoText { float: right; padding: 4px 8px; color: var(--accent-strong); }
   .preview-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   #previewTitle { flex: 1 1 18rem; margin: 0; font-size: .875rem; letter-spacing: normal; text-transform: none; color: var(--ink); }
   .preview-header button { font-size: .875rem; white-space: normal; min-height: 36px; }
@@ -80,9 +80,9 @@
   #jobWarnings { padding-left: 18px; }
   .ruler { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
   #ruler { height: 4px; background: var(--ink); }
-  .pill { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: #ececE6; color: var(--muted); }
+  .pill { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: #ecece6; color: #666660; }
   .pill.ok { background: #e2f3e9; color: var(--ok); }
-  .pill.busy { background: #e6ecfd; color: var(--accent); }
+  .pill.busy { background: var(--accent-soft); color: var(--accent-strong); }
   .pill.err { background: #fbe7e3; color: var(--danger); }
   main { flex: 1; display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 12rem; }
   .editor { display: grid; grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
@@ -98,20 +98,24 @@
     width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink);
   }
   textarea { resize: vertical; min-height: 64px; }
-  input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   #model { font-size: 12px; padding-left: 2px; padding-right: 0; }
   button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; }
-  button:hover { background: #f6f6f3; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  button.primary:hover { filter: brightness(1.07); }
+  button:enabled:hover { background: #f6f6f3; }
+  button:enabled:active { background: #ecece6; }
+  button.primary { font-weight: 600; border-color: transparent; }
+  button.primary, .seg button.on { background: var(--accent); color: #fff; }
+  button.primary:enabled:hover, .seg button.on:hover { background: var(--accent-strong); }
+  button.primary:enabled:active, .seg button.on:active { background: var(--accent-pressed); }
   button:disabled { opacity: .5; cursor: default; }
+  button.primary:disabled { opacity: 1; background: #ecece6; border-color: var(--line); color: #666660; }
   .row { display: flex; gap: 8px; align-items: end; }
   .row > * { flex: 1; }
   .row > button { flex: 0; }
   .toolbar, .toolbar [role=group] { display: flex; flex-wrap: wrap; gap: 6px; }
   .toolbar { justify-content: space-between; column-gap: 16px; margin-bottom: 12px; }
   .toolbar button { min-height: 36px; padding-inline: 9px; }
-  #delBtn, #clearBtn { color: var(--danger); }
+  #delBtn, #clearBtn { color: var(--destructive); }
   .stage { background: repeating-conic-gradient(#e9e9e4 0 25%, #f1f1ed 0 50%) 0 0 / 16px 16px; border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; justify-content: safe center; align-items: center; min-height: clamp(140px, 50dvh - 170px, 240px); overflow: auto; }
   #view { display: block; flex: none; filter: drop-shadow(0 2px 8px rgba(0,0,0,.14)); cursor: default; touch-action: none; }
   .warn { color: var(--danger); font-size: 12px; line-height: 1.45; margin: 6px 0; }
@@ -136,7 +140,7 @@
   #tplList li .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #tplList li .tag { font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
   #tplList li .x { border: none; background: none; color: var(--muted); padding: 0 4px; }
-  #tplList li .x:hover { color: var(--danger); }
+  #tplList li .x:hover { color: var(--destructive); }
   .insert-actions { position: relative; }
   #iconMenu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 10; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px; display: grid; grid-template-columns: repeat(6, 34px); gap: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
   #iconMenu[hidden] { display: none; }
@@ -144,8 +148,8 @@
   .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
   .seg button { flex: 1; border: none; border-radius: 0; }
   .seg button + button { border-left: 1px solid var(--line); }
-  .seg button.on { background: var(--ink); color: #fff; }
-  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+  .seg button:focus-visible { outline-offset: -3px; }
+  .seg button.on:focus-visible { outline-color: #fff; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
   .empty { font-size: 13px; color: var(--muted); line-height: 1.5; }
   .muted { color: var(--muted); font-size: 12px; line-height: 1.45; }
@@ -183,7 +187,7 @@
 <header>
   <h1><img src="assets/niimbot.png" alt="NIIMBOT"> Labeler</h1>
   <span class="grow"></span>
-  <a href="help.html" target="_blank" rel="noopener" style="font-size:13px;color:var(--ink)">Help</a>
+  <a href="help.html" target="_blank" rel="noopener" style="font-size:13px">Help</a>
   <span id="status" class="pill">Not connected</span>
   <button id="virtualBtn" aria-pressed="false" title="Print to the screen instead of a printer">Virtual printer</button>
   <button id="connectBtn" class="primary">Connect printer</button>

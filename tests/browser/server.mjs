@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const files = new Map([
   ['/index.html', 'text/html; charset=utf-8'],
   ['/help.html', 'text/html; charset=utf-8'],
+  ['/theme.css', 'text/css; charset=utf-8'],
   ['/check.html', 'text/html; charset=utf-8'],
   ['/assets/js-logo.png', 'image/png'],
   ['/assets/niimbot.png', 'image/png'],

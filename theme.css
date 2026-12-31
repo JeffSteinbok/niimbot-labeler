@@ -1,0 +1,11 @@
+:root {
+  --accent: #cc302b;
+  --accent-strong: #af2824;
+  --accent-pressed: #90211d;
+  --accent-soft: #fff1ef;
+  accent-color: var(--accent);
+}
+
+:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+header a, footer a { color: var(--accent-strong); text-underline-offset: 2px; }
+a:hover { color: var(--accent-pressed); text-decoration-thickness: 2px; }

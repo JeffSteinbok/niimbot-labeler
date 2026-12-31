@@ -129,6 +129,7 @@ const design = document.createElement('canvas');
 const dctx = context(design, true);
 const view = control('view', HTMLCanvasElement);
 const vctx = context(view);
+const selectionColor = getComputedStyle(view).getPropertyValue('--accent').trim();
 let scale = 3, bits = new Uint8Array(), originX = 0, originY = 0;   // origin: printable area inside the preview
 /** @type {Map<string, HTMLImageElement>} */
 const imgCache = new Map();   // src -> HTMLImageElement
@@ -333,12 +334,13 @@ function render() {
     vctx.save();
     vctx.translate(originX, originY);
     vctx.setLineDash(on ? [5, 4] : [2, 4]);
-    vctx.strokeStyle = on ? '#2f5bea' : 'rgba(47,91,234,.3)';
+    vctx.strokeStyle = selectionColor;
+    if (!on) vctx.globalAlpha = .3;
     vctx.lineWidth = on ? 1.5 : 1;
     vctx.strokeRect(el.x * scale + .5, el.y * scale + .5, el.w * scale - 1, el.h * scale - 1);
     if (mirrored()) vctx.strokeRect((el.x + copyShift(el)) * scale + .5, el.y * scale + .5, el.w * scale - 1, el.h * scale - 1);
     if (on) {
-      vctx.setLineDash([]); vctx.fillStyle = '#2f5bea';
+      vctx.setLineDash([]); vctx.fillStyle = selectionColor;
       vctx.fillRect((el.x + el.w) * scale - 6, (el.y + el.h) * scale - 6, 12, 12);
     }
     vctx.restore();
